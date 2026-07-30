@@ -15,6 +15,19 @@ Java_com_limelight_nvstream_jni_MoonBridge_sendMouseMove(JNIEnv *env, jclass cla
     LiSendMouseMoveEvent(deltaX, deltaY);
 }
 
+JNIEXPORT jint JNICALL
+Java_com_limelight_nvstream_jni_MoonBridge_sendDynamicCursorCapabilities(JNIEnv *env, jclass clazz,
+        jint version, jint formats, jint maxWidth, jint maxHeight, jint flags) {
+    return LiSendDynamicCursorCapabilities((uint8_t)version, (uint8_t)formats,
+                                           (uint16_t)maxWidth, (uint16_t)maxHeight, (uint16_t)flags);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_limelight_nvstream_jni_MoonBridge_sendDynamicCursorReady(JNIEnv *env, jclass clazz,
+        jint shapeSerial, jint version) {
+    return LiSendDynamicCursorReady((uint32_t)shapeSerial, (uint8_t)version);
+}
+
 JNIEXPORT void JNICALL
 Java_com_limelight_nvstream_jni_MoonBridge_sendExecServerCmd(JNIEnv *env, jclass clazz,
                                                              jint cmdId) {

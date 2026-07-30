@@ -328,6 +328,32 @@ public class MoonBridge {
         }
     }
 
+    public static void bridgeClDynamicCursorOffer(int version, int formats, int maxWidth, int maxHeight, int flags) {
+        if (connectionListener != null) {
+            connectionListener.dynamicCursorOffer(version, formats, maxWidth, maxHeight, flags);
+        }
+    }
+
+    public static void bridgeClDynamicCursorShape(int serial, int width, int height,
+                                                   int hotspotX, int hotspotY, byte[] premultipliedBgra) {
+        if (connectionListener != null) {
+            connectionListener.dynamicCursorShape(serial, width, height, hotspotX, hotspotY, premultipliedBgra);
+        }
+    }
+
+    public static void bridgeClDynamicCursorState(int shapeSerial, int x, int y,
+                                                   int sourceWidth, int sourceHeight, boolean visible) {
+        if (connectionListener != null) {
+            connectionListener.dynamicCursorState(shapeSerial, x, y, sourceWidth, sourceHeight, visible);
+        }
+    }
+
+    public static void bridgeClDynamicCursorMode(int mode, int shapeSerial) {
+        if (connectionListener != null) {
+            connectionListener.dynamicCursorMode(mode, shapeSerial);
+        }
+    }
+
     public static void setupBridge(VideoDecoderRenderer videoRenderer, AudioRenderer audioRenderer, NvConnectionListener connectionListener) {
         MoonBridge.videoRenderer = videoRenderer;
         MoonBridge.audioRenderer = audioRenderer;
@@ -359,6 +385,10 @@ public class MoonBridge {
     public static native void sendEmptyPayload();
 
     public static native void sendMouseMove(short deltaX, short deltaY);
+
+    public static native int sendDynamicCursorCapabilities(int version, int formats, int maxWidth, int maxHeight, int flags);
+
+    public static native int sendDynamicCursorReady(int shapeSerial, int version);
 
     public static native void sendMousePosition(short x, short y, short referenceWidth, short referenceHeight);
 

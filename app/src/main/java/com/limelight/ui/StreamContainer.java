@@ -44,6 +44,7 @@ public class StreamContainer extends FrameLayout implements SurfaceHolder.Callba
     private Stereo3DRenderer mStereoRenderer;
 
     private SurfaceView mSurfaceView;
+    private DynamicCursorView mDynamicCursorView;
     private Surface mCurrentSurface;
     private Runnable onSurfaceAvailable;
     private StreamMode renderMode = null;
@@ -92,6 +93,9 @@ public class StreamContainer extends FrameLayout implements SurfaceHolder.Callba
             mSurfaceView = glSurfaceView;
             addView(mSurfaceView, childParams);
         }
+
+        mDynamicCursorView = new DynamicCursorView(context);
+        addView(mDynamicCursorView, childParams);
 
         mSurfaceView.getHolder().addCallback(this);
         if (mSurfaceView.getHolder().getSurface() != null && mSurfaceView.getHolder().getSurface().isValid()) {
@@ -214,6 +218,14 @@ public class StreamContainer extends FrameLayout implements SurfaceHolder.Callba
 
     public SurfaceView getSurfaceView() {
         return mSurfaceView;
+    }
+
+    public DynamicCursorView getDynamicCursorView() {
+        return mDynamicCursorView;
+    }
+
+    public boolean supportsDynamicCursorOverlay() {
+        return renderMode == StreamMode.MODE_2D;
     }
 
     public StreamMode mapIntToStreamMode(int modeIndex) {

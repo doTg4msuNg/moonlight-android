@@ -1,5 +1,11 @@
 # Artemis Android
 
+> [!IMPORTANT]
+> This repository is an **unofficial modified fork** maintained independently
+> from ClassicOldSong/Artemis. It adds an opt-in dynamic remote-cursor mode for
+> the companion Apollo fork while keeping the installed app name **Artemis**.
+> See [FORK-NOTICE.md](FORK-NOTICE.md) for provenance and licensing.
+
 Previously named Moonlight Noir
 
 An open source client for [Apollo](https://github.com/ClassicOldSong/Apollo)/[Sunshine](https://github.com/LizardByte/Sunshine).

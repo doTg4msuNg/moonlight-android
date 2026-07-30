@@ -1,0 +1,40 @@
+# Unofficial Artemis fork notice
+
+This repository contains a modified version of
+[ClassicOldSong/Artemis (moonlight-android)](https://github.com/ClassicOldSong/moonlight-android).
+
+- Upstream base commit: `3397ec7750969466ad8983364ee1a33182bbffa1`
+- Upstream branch: `moonlight-noir`
+- Modification date: 2026-07-31
+- Release version: `20.2.6-dotgamsung`
+- Android application ID: `com.limelight.dotgamsung`
+- Installed app name: `Artemis`
+- Status: unofficial and not affiliated with or endorsed by the upstream
+  maintainers
+
+## Modified functionality
+
+This fork adds a user-selectable dynamic remote-cursor option shared with the
+companion Apollo fork. It:
+
+- receives remote cursor shape, hotspot, visibility, and position updates;
+- maps the cursor against the rendered video content;
+- maintains correct pointer position during pan/zoom and resolution changes;
+- automatically hides the remote cursor during relative/raw mouse input used
+  by FPS games; and
+- leaves the upstream mouse behavior active when the option is disabled.
+
+The protocol is documented in
+[`docs/dynamic-cursor-protocol-v1.md`](docs/dynamic-cursor-protocol-v1.md).
+The native protocol changes in `moonlight-common-c` are published in the
+separate submodule repository referenced by `.gitmodules`.
+
+## License and source availability
+
+Artemis, the modified `moonlight-common-c` submodule, and these modifications
+are distributed under the GNU General Public License version 3. The complete
+license is in [`LICENSE.txt`](LICENSE.txt). Release APKs are accompanied by the
+corresponding source in the matching Git tag in this repository and the pinned
+submodule commit.
+
+Names, logos, and trademarks remain the property of their respective owners.

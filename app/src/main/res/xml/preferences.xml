@@ -78,7 +78,7 @@
             android:title="@string/title_checkbox_forceTightThresholds"
             app:iconSpaceReserved="false" />
         <CheckBoxPreference
-            android:defaultValue="false"
+            android:defaultValue="true"
             android:key="checkbox_use_virtual_display"
             android:summary="@string/summary_checkbox_use_virtual_display"
             android:title="@string/title_checkbox_use_virtual_display"
@@ -380,6 +380,13 @@
             android:summary="@string/summary_checkbox_remember_mouse_mode"
             android:title="@string/title_checkbox_remember_mouse_mode"
             android:dependency="checkbox_mouse_emulation"
+            app:iconSpaceReserved="false" />
+
+        <CheckBoxPreference
+            android:defaultValue="true"
+            android:key="checkbox_dynamic_remote_cursor"
+            android:summary="@string/summary_checkbox_dynamic_remote_cursor"
+            android:title="@string/title_checkbox_dynamic_remote_cursor"
             app:iconSpaceReserved="false" />
 
         <CheckBoxPreference

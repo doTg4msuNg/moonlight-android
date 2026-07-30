@@ -201,6 +201,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private int modifierFlags = 0;
     private boolean grabbedInput = true;
     private boolean cursorVisible = false;
+    private boolean dynamicCursorActive = false;
     private boolean isPanZoomMode = false;
     private boolean synthClickPending = false;
     private boolean pointerSwiping = false;
@@ -482,6 +483,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 getApplicationContext(),
                 this,
                 streamContainer.getSurfaceView(),
+                streamContainer.getDynamicCursorView(),
                 streamContainer,
                 prefConfig
         );
@@ -1868,9 +1870,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
             // Enabling capture may hide the cursor again, so
             // we will need to show it again.
-            if (cursorVisible) {
-                inputCaptureProvider.showCursor();
-            }
+            updateLocalCursorVisibility();
         }
         else {
             inputCaptureProvider.disableCapture();
@@ -1954,11 +1954,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                             grabbedInput = true;
                         }
                         cursorVisible = !cursorVisible;
-                        if (cursorVisible) {
-                            inputCaptureProvider.showCursor();
-                        } else {
-                            inputCaptureProvider.hideCursor();
-                        }
+                        updateLocalCursorVisibility();
                         break;
 
                     default:
@@ -2827,6 +2823,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                     short deltaY = (short)inputCaptureProvider.getRelativeAxisY(event);
 
                     if (deltaX != 0 || deltaY != 0) {
+                        streamContainer.getDynamicCursorView().predictRelative(
+                                deltaX, deltaY, prefConfig.absoluteMouseMode);
                         if (prefConfig.absoluteMouseMode) {
                             // NB: view may be null, but we can unconditionally use streamView because we don't need to adjust
                             // relative axis deltas for the position of the streamView within the parent's coordinate system.
@@ -3399,6 +3397,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         eventX = Math.min(Math.max(eventX, 0), streamContainer.getWidth());
         eventY = Math.min(Math.max(eventY, 0), streamContainer.getHeight());
 
+        streamContainer.getDynamicCursorView().predictAbsolute(eventX, eventY);
         conn.sendMousePosition((short)eventX, (short)eventY, (short) streamContainer.getWidth(), (short) streamContainer.getHeight());
     }
 
@@ -3546,6 +3545,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     @Override
     public void connectionTerminated(final int errorCode) {
+        runOnUiThread(() -> streamContainer.getDynamicCursorView().reset());
+
         // Perform a connection test if the failure could be due to a blocked port
         // This does network I/O, so don't do it on the main thread.
         final int portFlags = MoonBridge.getPortFlagsFromTerminationErrorCode(errorCode);
@@ -3776,6 +3777,42 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     }
 
     @Override
+    public void dynamicCursorOffer(int version, int formats, int maxWidth, int maxHeight, int flags) {
+        if (prefConfig.enableDynamicRemoteCursor &&
+                streamContainer.supportsDynamicCursorOverlay() &&
+                version == 1 && (formats & 1) != 0 && maxWidth >= 256 && maxHeight >= 256) {
+            conn.sendDynamicCursorCapabilities(1, 1, 256, 256, 1);
+        }
+    }
+
+    @Override
+    public void dynamicCursorShape(int serial, int width, int height,
+                                   int hotspotX, int hotspotY, byte[] premultipliedBgra) {
+        runOnUiThread(() -> streamContainer.getDynamicCursorView().setShape(
+                serial, width, height, hotspotX, hotspotY, premultipliedBgra));
+    }
+
+    @Override
+    public void dynamicCursorState(int shapeSerial, int x, int y,
+                                   int sourceWidth, int sourceHeight, boolean visible) {
+        runOnUiThread(() -> streamContainer.getDynamicCursorView().setHostState(
+                shapeSerial, x, y, sourceWidth, sourceHeight, visible));
+    }
+
+    @Override
+    public void dynamicCursorMode(int mode, int shapeSerial) {
+        runOnUiThread(() -> {
+            streamContainer.getDynamicCursorView().setMode(mode, shapeSerial);
+            dynamicCursorActive =
+                    mode == 2 && streamContainer.getDynamicCursorView().hasShape(shapeSerial);
+            updateLocalCursorVisibility();
+            if (mode == 1 && streamContainer.getDynamicCursorView().hasShape(shapeSerial)) {
+                conn.sendDynamicCursorReady(shapeSerial, 1);
+            }
+        });
+    }
+
+    @Override
     public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
         if (!surfaceCreated) {
             throw new IllegalStateException("Surface changed before creation!");
@@ -3846,6 +3883,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     @Override
     public void mouseMove(int deltaX, int deltaY) {
+        runOnUiThread(() -> streamContainer.getDynamicCursorView().predictRelative(deltaX, deltaY, false));
         conn.sendMouseMove((short) deltaX, (short) deltaY);
     }
 
@@ -4143,7 +4181,18 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             grabbedInput = true;
         }
         cursorVisible = !cursorVisible;
-        if (cursorVisible) {
+        updateLocalCursorVisibility();
+    }
+
+    private void updateLocalCursorVisibility() {
+        if (inputCaptureProvider == null) {
+            return;
+        }
+
+        // The host-provided dynamic cursor already represents the pointer. Keep
+        // Android's local pointer hidden while it is active to avoid a second,
+        // slightly offset cursor being drawn over it.
+        if (cursorVisible && !dynamicCursorActive) {
             inputCaptureProvider.showCursor();
         } else {
             inputCaptureProvider.hideCursor();

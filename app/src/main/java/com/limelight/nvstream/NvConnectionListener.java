@@ -20,4 +20,9 @@ public interface NvConnectionListener {
     void setMotionEventState(short controllerNumber, byte motionType, short reportRateHz);
 
     void setControllerLED(short controllerNumber, byte r, byte g, byte b);
+
+    void dynamicCursorOffer(int version, int formats, int maxWidth, int maxHeight, int flags);
+    void dynamicCursorShape(int serial, int width, int height, int hotspotX, int hotspotY, byte[] premultipliedBgra);
+    void dynamicCursorState(int shapeSerial, int x, int y, int sourceWidth, int sourceHeight, boolean visible);
+    void dynamicCursorMode(int mode, int shapeSerial);
 }

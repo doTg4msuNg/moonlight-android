@@ -289,4 +289,6 @@
     <string name="suffix_seekbar_vibrate_fallback_strength">%</string>
     <string name="title_enable_commit_text">커밋 텍스트 입력 활성화 (스와이프/음성)</string>
     <string name="summary_enable_commit_text">소프트 키보드의 여러 글자 입력(제스처 타이핑, 예측, 음성 입력)을 PC로 전달합니다. 키 단위 입력에 의존하는 게임에서는 문제가 발생할 수 있습니다.</string>
+    <string name="title_checkbox_dynamic_remote_cursor">동적 원격 커서(저지연)</string>
+    <string name="summary_checkbox_dynamic_remote_cursor">호스트의 실제 커서 모양을 이 기기에서 즉시 표시합니다. 끄면 영상에 포함된 기존 커서 방식을 사용합니다.</string>
 </resources>

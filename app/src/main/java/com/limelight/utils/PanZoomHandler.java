@@ -15,6 +15,7 @@ public class PanZoomHandler {
 
     private final Game game;
     private final View streamView;
+    private final View companionView;
     private final PreferenceConfiguration prefConfig;
     private final boolean isTopMode;
     private final ScaleGestureDetector scaleGestureDetector;
@@ -25,9 +26,11 @@ public class PanZoomHandler {
     private float parentWidth, parentHeight = 0;
     private float childWidth, childHeight = 0;
 
-    public PanZoomHandler(Context context, Game game, View streamView, View parent, PreferenceConfiguration prefConfig) {
+    public PanZoomHandler(Context context, Game game, View streamView, View companionView,
+                          View parent, PreferenceConfiguration prefConfig) {
         this.game = game;
         this.streamView = streamView;
+        this.companionView = companionView;
         this.parent = parent;
         this.prefConfig = prefConfig;
         this.isTopMode = prefConfig.alignDisplayTopCenter;
@@ -37,6 +40,22 @@ public class PanZoomHandler {
         // Everything gets easier with 0,0 as the pivot point
         streamView.setPivotX(0);
         streamView.setPivotY(0);
+        companionView.setPivotX(0);
+        companionView.setPivotY(0);
+    }
+
+    private void applyTransform() {
+        streamView.setScaleX(scaleFactor);
+        streamView.setScaleY(scaleFactor);
+        streamView.setX(childX);
+        streamView.setY(childY);
+
+        // The decoded video and the client-rendered cursor must remain in the
+        // same coordinate space while the user zooms or pans.
+        companionView.setScaleX(scaleFactor);
+        companionView.setScaleY(scaleFactor);
+        companionView.setX(childX);
+        companionView.setY(childY);
     }
 
     public void handleTouchEvent(MotionEvent motionEvent) {
@@ -72,8 +91,7 @@ public class PanZoomHandler {
             childY = Math.max(boundaryY, Math.min(childY, 0));
         }
 
-        streamView.setX(childX);
-        streamView.setY(childY);
+        applyTransform();
     }
 
     public void handleSurfaceChange() {
@@ -102,8 +120,7 @@ public class PanZoomHandler {
         childX = dPivotX2 + parentWidth / 2;
         childY = dPivotY2 + parentHeight / 2;
 
-        streamView.setX(childX);
-        streamView.setY(childY);
+        applyTransform();
 
         constrainToBounds();
     }
@@ -126,11 +143,7 @@ public class PanZoomHandler {
 
             scaleFactor = newScaleFactor;
 
-            streamView.setScaleX(scaleFactor);
-            streamView.setScaleY(scaleFactor);
-
-            streamView.setX(childX);
-            streamView.setY(childY);
+            applyTransform();
 
             constrainToBounds();
             return true;
@@ -148,8 +161,7 @@ public class PanZoomHandler {
             childX = streamView.getX() - distanceX;
             childY = streamView.getY() - distanceY;
 
-            streamView.setX(childX);
-            streamView.setY(childY);
+            applyTransform();
 
             constrainToBounds();
             return true;
@@ -158,13 +170,9 @@ public class PanZoomHandler {
 
     public void setInitialZoomAndPan(float scale, float offsetX, float offsetY) {
         this.scaleFactor = scale;
-        // apply to view
-        streamView.setScaleX(scaleFactor);
-        streamView.setScaleY(scaleFactor);
         this.childX = offsetX;
         this.childY = offsetY;
-        streamView.setX(childX);
-        streamView.setY(childY);
+        applyTransform();
     }
 
     public float getScaleFactor() { return scaleFactor; }

@@ -47,6 +47,10 @@ public class PreferenceConfiguration {
     private static final String ENABLE_ULTRA_LOW_LATENCY_PREF_STRING = "checkbox_ultra_low_latency";
     private static final String ENFORCE_DISPLAY_MODE_PREF_STRING = "checkbox_enforce_display_mode";
     private static final String USE_VIRTUAL_DISPLAY_PREF_STRING = "checkbox_use_virtual_display";
+    private static final String DYNAMIC_REMOTE_CURSOR_PREF_STRING =
+            "checkbox_dynamic_remote_cursor";
+    private static final String APOLLO_VDISPLAY_DEFAULT_MIGRATION_PREF_STRING =
+            "apollo_vdisplay_default_migration_dc2";
     private static final String AUTO_INVERT_VIDEO_RESOLUTION_PREF_STRING = "checkbox_auto_invert_video_resolution";
     private static final String RESOLUTION_SCALE_FACTOR_PREF_STRING = "seekbar_resolution_scale_factor";
     private static final String RESUME_WITHOUT_CONFIRM_PREF_STRING = "checkbox_resume_without_confirm";
@@ -142,7 +146,9 @@ public class PreferenceConfiguration {
     static final String DEFAULT_FPS = "60";
     private static final boolean DEFAULT_ENABLE_ULTRA_LOW_LATENCY = false;
     private static final boolean DEFAULT_ENFORCE_DISPLAY_MODE = false;
-    private static final boolean DEFAULT_USE_VIRTUAL_DISPLAY = false;
+    // This Apollo-focused build uses the host's virtual display by default so
+    // the client's selected resolution and refresh rate become the host mode.
+    private static final boolean DEFAULT_USE_VIRTUAL_DISPLAY = true;
     private static final String DEFAULT_VIDEO_SCALE_MODE = "fit";
     private static final boolean DEFAULT_AUTO_INVERT_VIDEO_RESOLUTION = true;
     private static final int DEFAULT_RESOLUTION_SCALE_FACTOR = 100;
@@ -324,6 +330,7 @@ public class PreferenceConfiguration {
 
     //物理光标捕获
     public boolean enableMouseLocalCursor;
+    public boolean enableDynamicRemoteCursor;
 
     public boolean enableMultiTouchGestures;
 
@@ -719,6 +726,15 @@ private static int getFramePacingValue(Context context) {
         }
         PreferenceConfiguration config = new PreferenceConfiguration();
 
+        // Enable Apollo's virtual display once for existing installations too.
+        // The normal checkbox remains available if the user later turns it off.
+        if (!prefs.contains(APOLLO_VDISPLAY_DEFAULT_MIGRATION_PREF_STRING)) {
+            prefs.edit()
+                    .putBoolean(USE_VIRTUAL_DISPLAY_PREF_STRING, true)
+                    .putBoolean(APOLLO_VDISPLAY_DEFAULT_MIGRATION_PREF_STRING, true)
+                    .apply();
+        }
+
         // Migrate legacy preferences to the new locations
         if (prefs.contains(LEGACY_ENABLE_51_SURROUND_PREF_STRING)) {
             if (prefs.getBoolean(LEGACY_ENABLE_51_SURROUND_PREF_STRING, false)) {
@@ -978,6 +994,8 @@ private static int getFramePacingValue(Context context) {
         config.enableTouchSensitivity=prefs.getBoolean("checkbox_enable_touch_sensitivity",false);
 
         config.enableMouseLocalCursor=prefs.getBoolean("checkbox_mouse_local_cursor",false);
+        config.enableDynamicRemoteCursor =
+                prefs.getBoolean(DYNAMIC_REMOTE_CURSOR_PREF_STRING, true);
 
         config.enableMultiTouchGestures = prefs.getBoolean("checkbox_multi_touch_gestures", false);
 

@@ -494,6 +494,18 @@ public class NvConnection {
         }
     }
 
+    public void sendDynamicCursorCapabilities(int version, int formats, int maxWidth, int maxHeight, int flags) {
+        if (!isMonkey) {
+            MoonBridge.sendDynamicCursorCapabilities(version, formats, maxWidth, maxHeight, flags);
+        }
+    }
+
+    public void sendDynamicCursorReady(int shapeSerial, int version) {
+        if (!isMonkey) {
+            MoonBridge.sendDynamicCursorReady(shapeSerial, version);
+        }
+    }
+
     public void sendMousePosition(short x, short y, short referenceWidth, short referenceHeight)
     {
         if (!isMonkey) {

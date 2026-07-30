@@ -38,6 +38,10 @@ static jmethodID BridgeClSetHdrModeMethod;
 static jmethodID BridgeClRumbleTriggersMethod;
 static jmethodID BridgeClSetMotionEventStateMethod;
 static jmethodID BridgeClSetControllerLEDMethod;
+static jmethodID BridgeClDynamicCursorOfferMethod;
+static jmethodID BridgeClDynamicCursorShapeMethod;
+static jmethodID BridgeClDynamicCursorStateMethod;
+static jmethodID BridgeClDynamicCursorModeMethod;
 static jbyteArray DecodedFrameBuffer;
 static jshortArray DecodedAudioBuffer;
 
@@ -102,6 +106,10 @@ Java_com_limelight_nvstream_jni_MoonBridge_init(JNIEnv *env, jclass clazz) {
     BridgeClRumbleTriggersMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeClRumbleTriggers", "(SSS)V");
     BridgeClSetMotionEventStateMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeClSetMotionEventState", "(SBS)V");
     BridgeClSetControllerLEDMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeClSetControllerLED", "(SBBB)V");
+    BridgeClDynamicCursorOfferMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeClDynamicCursorOffer", "(IIIII)V");
+    BridgeClDynamicCursorShapeMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeClDynamicCursorShape", "(IIIII[B)V");
+    BridgeClDynamicCursorStateMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeClDynamicCursorState", "(IIIIIZ)V");
+    BridgeClDynamicCursorModeMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeClDynamicCursorMode", "(II)V");
 }
 
 int BridgeDrSetup(int videoFormat, int width, int height, int redrawRate, void* context, int drFlags) {
@@ -389,6 +397,38 @@ void BridgeClSetControllerLED(uint16_t controllerNumber, uint8_t r, uint8_t g, u
     }
 }
 
+void BridgeClDynamicCursorOffer(uint8_t version, uint8_t formats, uint16_t maxWidth, uint16_t maxHeight, uint16_t flags) {
+    JNIEnv* env = GetThreadEnv();
+    (*env)->CallStaticVoidMethod(env, GlobalBridgeClass, BridgeClDynamicCursorOfferMethod,
+                                version, formats, maxWidth, maxHeight, flags);
+}
+
+void BridgeClDynamicCursorShape(uint32_t serial, uint16_t width, uint16_t height,
+                                uint16_t hotspotX, uint16_t hotspotY,
+                                const uint8_t* data, uint32_t dataLength) {
+    JNIEnv* env = GetThreadEnv();
+    jbyteArray bytes = (*env)->NewByteArray(env, dataLength);
+    if (bytes == NULL) {
+        return;
+    }
+    (*env)->SetByteArrayRegion(env, bytes, 0, dataLength, (const jbyte*)data);
+    (*env)->CallStaticVoidMethod(env, GlobalBridgeClass, BridgeClDynamicCursorShapeMethod,
+                                (jint)serial, width, height, hotspotX, hotspotY, bytes);
+    (*env)->DeleteLocalRef(env, bytes);
+}
+
+void BridgeClDynamicCursorState(uint32_t shapeSerial, int32_t x, int32_t y,
+                                uint16_t sourceWidth, uint16_t sourceHeight, bool visible) {
+    JNIEnv* env = GetThreadEnv();
+    (*env)->CallStaticVoidMethod(env, GlobalBridgeClass, BridgeClDynamicCursorStateMethod,
+                                (jint)shapeSerial, x, y, sourceWidth, sourceHeight, visible);
+}
+
+void BridgeClDynamicCursorMode(uint8_t mode, uint32_t shapeSerial) {
+    JNIEnv* env = GetThreadEnv();
+    (*env)->CallStaticVoidMethod(env, GlobalBridgeClass, BridgeClDynamicCursorModeMethod, mode, (jint)shapeSerial);
+}
+
 void BridgeClLogMessage(const char* format, ...) {
     va_list va;
     va_start(va, format);
@@ -426,6 +466,10 @@ static CONNECTION_LISTENER_CALLBACKS BridgeConnListenerCallbacks = {
         .rumbleTriggers = BridgeClRumbleTriggers,
         .setMotionEventState = BridgeClSetMotionEventState,
         .setControllerLED = BridgeClSetControllerLED,
+        .dynamicCursorOffer = BridgeClDynamicCursorOffer,
+        .dynamicCursorShape = BridgeClDynamicCursorShape,
+        .dynamicCursorState = BridgeClDynamicCursorState,
+        .dynamicCursorMode = BridgeClDynamicCursorMode,
 };
 
 static bool
