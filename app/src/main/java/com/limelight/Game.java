@@ -4262,7 +4262,12 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                     (useSystemPointer ? "Android system pointer" : "predictive overlay"));
             dynamicSystemPointerActive = useSystemPointer;
         }
-        streamContainer.getDynamicCursorView().setSystemPointerActive(useSystemPointer);
+        // Once native pointer authority is negotiated, never draw the
+        // predictive overlay as a second client-side cursor. Shape handoffs
+        // may briefly make useSystemPointer false, but Android's pointer must
+        // remain the sole local renderer for the whole negotiated session.
+        streamContainer.getDynamicCursorView().setSystemPointerActive(
+                dynamicNativePointerNegotiated);
 
         if (cursorVisible && (!dynamicCursorActive ||
                 (useSystemPointer && dynamicCursorHostVisible))) {

@@ -22,6 +22,10 @@ the cursor bitmap, hotspot, and visibility. Apollo keeps cursor-free video
 selected across supported shape changes, so a delayed host coordinate can
 never replace or reconcile the locally moving pointer.
 
+The predictive overlay stays disabled for the full client-authoritative
+session, including brief shape and visibility handoffs. Only Android's native
+system pointer renders on the client.
+
 Transient host-hidden states do not enter Android pointer capture while a
 mouse button is held. A short grace interval after button release lets an
 ordinary desktop drag restore visibility without Android moving the pointer
