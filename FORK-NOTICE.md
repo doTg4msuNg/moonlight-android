@@ -5,8 +5,8 @@ This repository contains a modified version of
 
 - Upstream base commit: `3397ec7750969466ad8983364ee1a33182bbffa1`
 - Upstream branch: `moonlight-noir`
-- Modification date: 2026-07-31
-- Release version: `20.2.6-dotgamsung`
+- Modification date: 2026-08-03
+- Release version: `20.2.7-dotgamsung`
 - Android application ID: `com.limelight.dotgamsung`
 - Installed app name: `Artemis`
 - Status: unofficial and not affiliated with or endorsed by the upstream
@@ -18,11 +18,17 @@ This fork adds a user-selectable dynamic remote-cursor option shared with the
 companion Apollo fork. It:
 
 - receives remote cursor shape, hotspot, visibility, and position updates;
+- can apply the Windows cursor bitmap directly to Android's native system
+  pointer when the local-cursor option is enabled, eliminating position
+  reconciliation jitter for a physical mouse;
 - maps the cursor against the rendered video content;
 - maintains correct pointer position during pan/zoom and resolution changes;
 - automatically hides the remote cursor during relative/raw mouse input used
   by FPS games; and
 - leaves the upstream mouse behavior active when the option is disabled.
+
+The predictive overlay remains available as a fallback for touch, trackpad,
+and devices without custom Android pointer-icon support.
 
 The protocol is documented in
 [`docs/dynamic-cursor-protocol-v1.md`](docs/dynamic-cursor-protocol-v1.md).

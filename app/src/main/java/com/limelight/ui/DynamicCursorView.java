@@ -19,6 +19,7 @@ public final class DynamicCursorView extends View {
     private int sourceHeight;
     private boolean hostVisible;
     private boolean active;
+    private boolean systemPointerActive;
 
     public DynamicCursorView(Context context) {
         super(context);
@@ -32,6 +33,7 @@ public final class DynamicCursorView extends View {
         shapeSerial = 0;
         hostVisible = false;
         active = false;
+        systemPointerActive = false;
         invalidate();
     }
 
@@ -67,6 +69,25 @@ public final class DynamicCursorView extends View {
         invalidate();
     }
 
+    public Bitmap getCursorBitmap() {
+        return bitmap;
+    }
+
+    public int getHotspotX() {
+        return hotspotX;
+    }
+
+    public int getHotspotY() {
+        return hotspotY;
+    }
+
+    public void setSystemPointerActive(boolean active) {
+        if (systemPointerActive != active) {
+            systemPointerActive = active;
+            invalidate();
+        }
+    }
+
     public void setHostState(int serial, int x, int y, int sourceWidth, int sourceHeight, boolean visible) {
         if (!hasShape(serial)) {
             return;
@@ -76,7 +97,9 @@ public final class DynamicCursorView extends View {
         this.sourceWidth = sourceWidth;
         this.sourceHeight = sourceHeight;
         hostVisible = visible;
-        invalidate();
+        if (!systemPointerActive) {
+            invalidate();
+        }
     }
 
     public void setMode(int mode, int serial) {
@@ -90,7 +113,7 @@ public final class DynamicCursorView extends View {
 
     public void predictAbsolute(float referenceX, float referenceY,
                                 int referenceWidth, int referenceHeight) {
-        if (!active || sourceWidth <= 0 || sourceHeight <= 0 ||
+        if (!active || systemPointerActive || sourceWidth <= 0 || sourceHeight <= 0 ||
                 referenceWidth <= 0 || referenceHeight <= 0) {
             return;
         }
@@ -109,7 +132,7 @@ public final class DynamicCursorView extends View {
     }
 
     public void predictRelative(float deltaX, float deltaY, boolean viewCoordinates) {
-        if (!active || sourceWidth <= 0 || sourceHeight <= 0 || getWidth() <= 0 || getHeight() <= 0) {
+        if (!active || systemPointerActive || sourceWidth <= 0 || sourceHeight <= 0 || getWidth() <= 0 || getHeight() <= 0) {
             return;
         }
         if (viewCoordinates) {
@@ -153,7 +176,7 @@ public final class DynamicCursorView extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
-        if (!active || !hostVisible || bitmap == null || sourceWidth <= 0 || sourceHeight <= 0) {
+        if (!active || systemPointerActive || !hostVisible || bitmap == null || sourceWidth <= 0 || sourceHeight <= 0) {
             return;
         }
 

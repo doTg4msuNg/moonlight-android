@@ -202,6 +202,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private boolean grabbedInput = true;
     private boolean cursorVisible = false;
     private boolean dynamicCursorActive = false;
+    private boolean dynamicCursorHostVisible = false;
+    private boolean dynamicSystemPointerActive = false;
+    private boolean dynamicSystemPointerShapeReady = false;
     private boolean isPanZoomMode = false;
     private boolean synthClickPending = false;
     private boolean pointerSwiping = false;
@@ -3545,7 +3548,16 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     @Override
     public void connectionTerminated(final int errorCode) {
-        runOnUiThread(() -> streamContainer.getDynamicCursorView().reset());
+        runOnUiThread(() -> {
+            streamContainer.getDynamicCursorView().reset();
+            dynamicCursorActive = false;
+            dynamicCursorHostVisible = false;
+            dynamicSystemPointerActive = false;
+            dynamicSystemPointerShapeReady = false;
+            if (inputCaptureProvider != null) {
+                inputCaptureProvider.clearCustomCursor();
+            }
+        });
 
         // Perform a connection test if the failure could be due to a blocked port
         // This does network I/O, so don't do it on the main thread.
@@ -3788,15 +3800,28 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     @Override
     public void dynamicCursorShape(int serial, int width, int height,
                                    int hotspotX, int hotspotY, byte[] premultipliedBgra) {
-        runOnUiThread(() -> streamContainer.getDynamicCursorView().setShape(
-                serial, width, height, hotspotX, hotspotY, premultipliedBgra));
+        runOnUiThread(() -> {
+            streamContainer.getDynamicCursorView().setShape(
+                    serial, width, height, hotspotX, hotspotY, premultipliedBgra);
+            if (dynamicCursorActive && streamContainer.getDynamicCursorView().hasShape(serial)) {
+                installDynamicSystemPointerShape();
+                updateLocalCursorVisibility();
+            }
+        });
     }
 
     @Override
     public void dynamicCursorState(int shapeSerial, int x, int y,
                                    int sourceWidth, int sourceHeight, boolean visible) {
-        runOnUiThread(() -> streamContainer.getDynamicCursorView().setHostState(
-                shapeSerial, x, y, sourceWidth, sourceHeight, visible));
+        runOnUiThread(() -> {
+            boolean visibilityChanged = dynamicCursorHostVisible != visible;
+            dynamicCursorHostVisible = visible;
+            streamContainer.getDynamicCursorView().setHostState(
+                    shapeSerial, x, y, sourceWidth, sourceHeight, visible);
+            if (visibilityChanged) {
+                updateLocalCursorVisibility();
+            }
+        });
     }
 
     @Override
@@ -3805,6 +3830,13 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             streamContainer.getDynamicCursorView().setMode(mode, shapeSerial);
             dynamicCursorActive =
                     mode == 2 && streamContainer.getDynamicCursorView().hasShape(shapeSerial);
+            if (dynamicCursorActive) {
+                installDynamicSystemPointerShape();
+            } else if (mode == 0) {
+                dynamicCursorHostVisible = false;
+                dynamicSystemPointerShapeReady = false;
+                inputCaptureProvider.clearCustomCursor();
+            }
             updateLocalCursorVisibility();
             if (mode == 1 && streamContainer.getDynamicCursorView().hasShape(shapeSerial)) {
                 conn.sendDynamicCursorReady(shapeSerial, 1);
@@ -4189,14 +4221,39 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             return;
         }
 
-        // The host-provided dynamic cursor already represents the pointer. Keep
-        // Android's local pointer hidden while it is active to avoid a second,
-        // slightly offset cursor being drawn over it.
-        if (cursorVisible && !dynamicCursorActive) {
+        // When the user enables Artemis's local cursor option, keep Android's
+        // native pointer motion and replace only its graphic with Apollo's
+        // current Windows cursor shape. This path has no host-position
+        // reconciliation, so delayed cursor-state packets cannot make it jump.
+        // Touch/trackpad use and devices without custom PointerIcon support
+        // continue using the predictive overlay as a compatibility fallback.
+        boolean useSystemPointer = cursorVisible && dynamicCursorActive &&
+                inputCaptureProvider.supportsCustomCursor() &&
+                dynamicSystemPointerShapeReady;
+        if (dynamicSystemPointerActive != useSystemPointer) {
+            LimeLog.info("Dynamic cursor renderer: " +
+                    (useSystemPointer ? "Android system pointer" : "predictive overlay"));
+            dynamicSystemPointerActive = useSystemPointer;
+        }
+        streamContainer.getDynamicCursorView().setSystemPointerActive(useSystemPointer);
+
+        if (cursorVisible && (!dynamicCursorActive ||
+                (useSystemPointer && dynamicCursorHostVisible))) {
             inputCaptureProvider.showCursor();
         } else {
             inputCaptureProvider.hideCursor();
         }
+    }
+
+    private void installDynamicSystemPointerShape() {
+        if (inputCaptureProvider == null || !inputCaptureProvider.supportsCustomCursor()) {
+            return;
+        }
+
+        dynamicSystemPointerShapeReady = inputCaptureProvider.setCustomCursor(
+                streamContainer.getDynamicCursorView().getCursorBitmap(),
+                streamContainer.getDynamicCursorView().getHotspotX(),
+                streamContainer.getDynamicCursorView().getHotspotY());
     }
 
     private void applyMouseMode(int mode) {

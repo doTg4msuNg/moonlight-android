@@ -1,5 +1,6 @@
 package com.limelight.binding.input.capture;
 
+import android.graphics.Bitmap;
 import android.view.MotionEvent;
 
 public abstract class InputCaptureProvider {
@@ -32,6 +33,25 @@ public abstract class InputCaptureProvider {
     public void hideCursor() {
         isCursorVisible = false;
     }
+
+    /**
+     * Returns whether this provider can render a host-supplied cursor bitmap
+     * using Android's native system pointer path.
+     */
+    public boolean supportsCustomCursor() {
+        return false;
+    }
+
+    /**
+     * Installs a host-supplied cursor shape for subsequent showCursor() calls.
+     * Providers without native pointer icon support intentionally ignore it.
+     */
+    public boolean setCustomCursor(Bitmap bitmap, int hotspotX, int hotspotY) {
+        return false;
+    }
+
+    /** Restores the platform's default pointer icon. */
+    public void clearCustomCursor() {}
 
     public boolean eventHasRelativeMouseAxes(MotionEvent event) {
         return false;

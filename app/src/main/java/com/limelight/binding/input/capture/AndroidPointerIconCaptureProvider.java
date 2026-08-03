@@ -3,6 +3,7 @@ package com.limelight.binding.input.capture;
 import android.annotation.TargetApi;
 import android.app.Activity;
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.os.Build;
 import android.view.PointerIcon;
 import android.view.View;
@@ -11,6 +12,7 @@ import android.view.View;
 public class AndroidPointerIconCaptureProvider extends InputCaptureProvider {
     private final View targetView;
     private final Context context;
+    private PointerIcon customCursor;
 
     public AndroidPointerIconCaptureProvider(Activity activity, View targetView) {
         this.context = activity;
@@ -22,6 +24,40 @@ public class AndroidPointerIconCaptureProvider extends InputCaptureProvider {
     }
 
     @Override
+    public boolean supportsCustomCursor() {
+        return true;
+    }
+
+    @Override
+    public boolean setCustomCursor(Bitmap bitmap, int hotspotX, int hotspotY) {
+        if (bitmap == null || bitmap.getWidth() == 0 || bitmap.getHeight() == 0) {
+            clearCustomCursor();
+            return false;
+        }
+
+        float clampedHotspotX = Math.max(0, Math.min(hotspotX, bitmap.getWidth() - 1));
+        float clampedHotspotY = Math.max(0, Math.min(hotspotY, bitmap.getHeight() - 1));
+        try {
+            customCursor = PointerIcon.create(bitmap, clampedHotspotX, clampedHotspotY);
+        } catch (RuntimeException e) {
+            clearCustomCursor();
+            return false;
+        }
+        if (isCursorVisible) {
+            targetView.setPointerIcon(customCursor);
+        }
+        return true;
+    }
+
+    @Override
+    public void clearCustomCursor() {
+        customCursor = null;
+        if (isCursorVisible) {
+            targetView.setPointerIcon(null);
+        }
+    }
+
+    @Override
     public void hideCursor() {
         super.hideCursor();
         targetView.setPointerIcon(PointerIcon.getSystemIcon(context, PointerIcon.TYPE_NULL));
@@ -30,6 +66,6 @@ public class AndroidPointerIconCaptureProvider extends InputCaptureProvider {
     @Override
     public void showCursor() {
         super.showCursor();
-        targetView.setPointerIcon(null);
+        targetView.setPointerIcon(customCursor);
     }
 }

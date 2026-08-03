@@ -13,6 +13,7 @@ import org.robolectric.annotation.Config;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {33})
@@ -80,6 +81,20 @@ public class DynamicCursorViewTest {
 
         view.predictAbsolute(100, 50);
         assertFalse(getBooleanField("hostVisible"));
+    }
+
+    @Test
+    public void systemPointerPathDisablesOverlayPrediction() throws Exception {
+        view.setShape(14, 8, 8, 3, 4, opaqueWhiteBgra(8, 8));
+        view.setHostState(14, 20, 10, 100, 50, true);
+        view.setMode(2, 14);
+        view.setSystemPointerActive(true);
+
+        view.predictRelative(30, 20, false);
+
+        assertEquals(20, getIntField("cursorX"));
+        assertEquals(10, getIntField("cursorY"));
+        assertTrue(getBooleanField("systemPointerActive"));
     }
 
     @Test
