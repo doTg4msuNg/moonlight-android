@@ -155,6 +155,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     private static final int REFERENCE_HORIZ_RES = 1280;
     private static final int REFERENCE_VERT_RES = 720;
+    private static final int DYNAMIC_CURSOR_FLAG_POSITION_PREDICTION = 1 << 0;
+    private static final int DYNAMIC_CURSOR_FLAG_CLIENT_POSITION_AUTHORITY = 1 << 1;
 
     private static final int STYLUS_DOWN_DEAD_ZONE_DELAY = 100;
     private static final int STYLUS_DOWN_DEAD_ZONE_RADIUS = 20;
@@ -203,6 +205,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private boolean cursorVisible = false;
     private boolean dynamicCursorActive = false;
     private boolean dynamicCursorHostVisible = false;
+    private volatile boolean dynamicNativePointerNegotiated = false;
     private boolean dynamicSystemPointerActive = false;
     private boolean dynamicSystemPointerShapeReady = false;
     private boolean isPanZoomMode = false;
@@ -3552,6 +3555,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             streamContainer.getDynamicCursorView().reset();
             dynamicCursorActive = false;
             dynamicCursorHostVisible = false;
+            dynamicNativePointerNegotiated = false;
             dynamicSystemPointerActive = false;
             dynamicSystemPointerShapeReady = false;
             if (inputCaptureProvider != null) {
@@ -3793,7 +3797,14 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         if (prefConfig.enableDynamicRemoteCursor &&
                 streamContainer.supportsDynamicCursorOverlay() &&
                 version == 1 && (formats & 1) != 0 && maxWidth >= 256 && maxHeight >= 256) {
-            conn.sendDynamicCursorCapabilities(1, 1, 256, 256, 1);
+            dynamicNativePointerNegotiated = cursorVisible && inputCaptureProvider != null &&
+                    inputCaptureProvider.supportsCustomCursor() &&
+                    (flags & DYNAMIC_CURSOR_FLAG_CLIENT_POSITION_AUTHORITY) != 0;
+            int capabilityFlags = DYNAMIC_CURSOR_FLAG_POSITION_PREDICTION;
+            if (dynamicNativePointerNegotiated) {
+                capabilityFlags |= DYNAMIC_CURSOR_FLAG_CLIENT_POSITION_AUTHORITY;
+            }
+            conn.sendDynamicCursorCapabilities(1, 1, 256, 256, capabilityFlags);
         }
     }
 
@@ -3803,7 +3814,13 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         runOnUiThread(() -> {
             streamContainer.getDynamicCursorView().setShape(
                     serial, width, height, hotspotX, hotspotY, premultipliedBgra);
-            if (dynamicCursorActive && streamContainer.getDynamicCursorView().hasShape(serial)) {
+            if (dynamicNativePointerNegotiated &&
+                    streamContainer.getDynamicCursorView().hasShape(serial)) {
+                // The Android pointer owns position for the whole negotiated
+                // session. Activate the new shape immediately instead of
+                // yielding to a delayed host-position overlay during handoff.
+                dynamicCursorActive = true;
+                streamContainer.getDynamicCursorView().setMode(1, serial, true);
                 installDynamicSystemPointerShape();
                 updateLocalCursorVisibility();
             }
@@ -3827,9 +3844,11 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     @Override
     public void dynamicCursorMode(int mode, int shapeSerial) {
         runOnUiThread(() -> {
-            streamContainer.getDynamicCursorView().setMode(mode, shapeSerial);
-            dynamicCursorActive =
-                    mode == 2 && streamContainer.getDynamicCursorView().hasShape(shapeSerial);
+            streamContainer.getDynamicCursorView().setMode(
+                    mode, shapeSerial, dynamicNativePointerNegotiated);
+            boolean hasShape = streamContainer.getDynamicCursorView().hasShape(shapeSerial);
+            dynamicCursorActive = hasShape &&
+                    (mode == 2 || (dynamicNativePointerNegotiated && mode == 1));
             if (dynamicCursorActive) {
                 installDynamicSystemPointerShape();
             } else if (mode == 0) {
@@ -4227,7 +4246,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         // reconciliation, so delayed cursor-state packets cannot make it jump.
         // Touch/trackpad use and devices without custom PointerIcon support
         // continue using the predictive overlay as a compatibility fallback.
-        boolean useSystemPointer = cursorVisible && dynamicCursorActive &&
+        boolean useSystemPointer = cursorVisible && dynamicNativePointerNegotiated &&
+                dynamicCursorActive &&
                 inputCaptureProvider.supportsCustomCursor() &&
                 dynamicSystemPointerShapeReady;
         if (dynamicSystemPointerActive != useSystemPointer) {

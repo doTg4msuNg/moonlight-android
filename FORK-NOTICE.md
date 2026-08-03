@@ -21,6 +21,8 @@ companion Apollo fork. It:
 - can apply the Windows cursor bitmap directly to Android's native system
   pointer when the local-cursor option is enabled, eliminating position
   reconciliation jitter for a physical mouse;
+- negotiates client position authority so cursor-shape handoffs never switch
+  back to a host-position overlay or a composited video cursor;
 - maps the cursor against the rendered video content;
 - maintains correct pointer position during pan/zoom and resolution changes;
 - automatically hides the remote cursor during relative/raw mouse input used

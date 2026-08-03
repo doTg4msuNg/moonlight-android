@@ -107,6 +107,26 @@ public class DynamicCursorViewTest {
     }
 
     @Test
+    public void authoritativePointerStaysReadyDuringShapeHandoff() throws Exception {
+        view.setShape(15, 8, 8, 3, 4, opaqueWhiteBgra(8, 8));
+        view.setHostState(15, 20, 10, 100, 50, true);
+
+        view.setMode(1, 15, true);
+
+        assertTrue(getBooleanField("active"));
+    }
+
+    @Test
+    public void overlayClientWaitsForActiveModeDuringShapeHandoff() throws Exception {
+        view.setShape(16, 8, 8, 3, 4, opaqueWhiteBgra(8, 8));
+        view.setHostState(16, 20, 10, 100, 50, true);
+
+        view.setMode(1, 16, false);
+
+        assertFalse(getBooleanField("active"));
+    }
+
+    @Test
     public void convertsPremultipliedBgraToAndroidArgb() throws Exception {
         view.setShape(13, 1, 1, 0, 0,
                 new byte[] {0, 0, (byte) 0x80, (byte) 0x80});

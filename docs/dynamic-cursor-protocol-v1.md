@@ -6,17 +6,22 @@ the matching Apollo source tree:
 `docs/dynamic-cursor-protocol-v1.md`
 
 The client accepts version 1, premultiplied BGRA8 color shapes up to 256 by 256
-pixels, reassembles reliable `CURSOR_SHAPE_CHUNK` packets, and renders the
-negotiated cursor in a transparent 2D overlay.
+pixels and reassembles reliable `CURSOR_SHAPE_CHUNK` packets. Capability flag
+bit 0 advertises local prediction. Flag bit 1 advertises a client-authoritative
+Android system pointer when `Use local mouse cursor` is enabled.
 
 The client responds to an offer only in 2D render mode. It does not acknowledge
 3D modes, malformed shapes, unsupported formats, or oversized shapes, so Apollo
 keeps cursor composition in the video for those cases. `PREPARED` is
-acknowledged only after the referenced shape is cached. `ACTIVE` enables the
-overlay; `LEGACY` disables it.
+acknowledged only after the referenced shape is cached. `LEGACY` disables the
+separate cursor path.
 
-Host state remains authoritative. Absolute and relative Android input can
-update the overlay immediately, while each subsequent host state reconciles the
-predicted position. The overlay shares the decoded surface's scale and
-translation so fit, fill, zoom, and pan do not introduce a second coordinate
-space.
+With capability flag bit 1 negotiated, Android remains authoritative for
+pointer position throughout `PREPARED` and `ACTIVE`. Host state updates only
+the cursor bitmap, hotspot, and visibility. Apollo keeps cursor-free video
+selected across supported shape changes, so a delayed host coordinate can
+never replace or reconcile the locally moving pointer.
+
+Without flag bit 1, `ACTIVE` enables the predictive overlay used by V1. That
+fallback shares the decoded surface's scale and translation so fit, fill,
+zoom, and pan do not introduce a second coordinate space.
