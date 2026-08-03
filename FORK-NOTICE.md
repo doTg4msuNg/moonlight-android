@@ -28,6 +28,9 @@ companion Apollo fork. It:
   transient shape or visibility handoff;
 - defers host-hidden pointer capture while a mouse button is held so releasing
   a desktop drag cannot restore the Android pointer to its pre-drag position;
+- suppresses only the Android cursor graphic when Apollo reports that
+  Windows/DWM already embedded the host cursor in the captured frame, avoiding
+  duplicate drag cursors without disturbing absolute input;
 - reapplies the Windows cursor graphic after Android pointer-capture release;
 - maps the cursor against the rendered video content;
 - maintains correct pointer position during pan/zoom and resolution changes;

@@ -26,6 +26,12 @@ The predictive overlay stays disabled for the full client-authoritative
 session, including brief shape and visibility handoffs. Only Android's native
 system pointer renders on the client.
 
+`CURSOR_STATE` flag bit 0 reports that Windows/DWM already embedded the cursor
+in the captured desktop pixels. During those frames Artemis suppresses only
+the Android pointer graphic and leaves its absolute input state untouched.
+The native Windows-shaped pointer is restored as soon as Apollo reports the
+cursor as separate again.
+
 Transient host-hidden states do not enter Android pointer capture while a
 mouse button is held. A short grace interval after button release lets an
 ordinary desktop drag restore visibility without Android moving the pointer

@@ -57,6 +57,12 @@ public abstract class InputCaptureProvider {
     /** Restores the platform's default pointer icon. */
     public void clearCustomCursor() {}
 
+    /** Hides only the cursor graphic without changing pointer capture state. */
+    public void suppressCursorGraphic() {}
+
+    /** Restores the cursor graphic after suppressCursorGraphic(). */
+    public void restoreCursorGraphic() {}
+
     public boolean eventHasRelativeMouseAxes(MotionEvent event) {
         return false;
     }

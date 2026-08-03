@@ -13,6 +13,7 @@ public class AndroidPointerIconCaptureProvider extends InputCaptureProvider {
     private final View targetView;
     private final Context context;
     private PointerIcon customCursor;
+    private boolean cursorGraphicSuppressed;
 
     public AndroidPointerIconCaptureProvider(Activity activity, View targetView) {
         this.context = activity;
@@ -43,7 +44,7 @@ public class AndroidPointerIconCaptureProvider extends InputCaptureProvider {
             clearCustomCursor();
             return false;
         }
-        if (isCursorVisible) {
+        if (isCursorVisible && !cursorGraphicSuppressed) {
             targetView.setPointerIcon(customCursor);
         }
         return true;
@@ -52,6 +53,7 @@ public class AndroidPointerIconCaptureProvider extends InputCaptureProvider {
     @Override
     public void clearCustomCursor() {
         customCursor = null;
+        cursorGraphicSuppressed = false;
         if (isCursorVisible) {
             targetView.setPointerIcon(null);
         }
@@ -59,18 +61,36 @@ public class AndroidPointerIconCaptureProvider extends InputCaptureProvider {
 
     @Override
     public void hideCursor() {
+        cursorGraphicSuppressed = false;
         super.hideCursor();
         targetView.setPointerIcon(PointerIcon.getSystemIcon(context, PointerIcon.TYPE_NULL));
     }
 
     @Override
     public void showCursor() {
+        cursorGraphicSuppressed = false;
         super.showCursor();
         applyVisibleCursor();
     }
 
+    @Override
+    public void suppressCursorGraphic() {
+        if (!cursorGraphicSuppressed) {
+            cursorGraphicSuppressed = true;
+            targetView.setPointerIcon(PointerIcon.getSystemIcon(context, PointerIcon.TYPE_NULL));
+        }
+    }
+
+    @Override
+    public void restoreCursorGraphic() {
+        if (cursorGraphicSuppressed) {
+            cursorGraphicSuppressed = false;
+            applyVisibleCursor();
+        }
+    }
+
     protected void applyVisibleCursor() {
-        if (!isCursorVisible) {
+        if (!isCursorVisible || cursorGraphicSuppressed) {
             return;
         }
         targetView.setPointerIcon(customCursor);

@@ -23,6 +23,6 @@ public interface NvConnectionListener {
 
     void dynamicCursorOffer(int version, int formats, int maxWidth, int maxHeight, int flags);
     void dynamicCursorShape(int serial, int width, int height, int hotspotX, int hotspotY, byte[] premultipliedBgra);
-    void dynamicCursorState(int shapeSerial, int x, int y, int sourceWidth, int sourceHeight, boolean visible);
+    void dynamicCursorState(int shapeSerial, int x, int y, int sourceWidth, int sourceHeight, boolean visible, int flags);
     void dynamicCursorMode(int mode, int shapeSerial);
 }

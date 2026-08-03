@@ -69,4 +69,25 @@ public class AndroidPointerIconCaptureProviderTest {
         assertTrue(provider.isCursorVisible());
         assertSame(visibleHostCursor, target.getPointerIcon());
     }
+
+    @Test
+    public void graphicSuppressionDoesNotChangePointerCaptureState() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        View target = new View(activity);
+        AndroidPointerIconCaptureProvider provider =
+                new AndroidPointerIconCaptureProvider(activity, target);
+        Bitmap cursor = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888);
+
+        assertTrue(provider.setCustomCursor(cursor, 3, 4));
+        provider.showCursor();
+        PointerIcon visibleHostCursor = target.getPointerIcon();
+
+        provider.suppressCursorGraphic();
+        assertTrue(provider.isCursorVisible());
+        assertNotSame(visibleHostCursor, target.getPointerIcon());
+
+        provider.restoreCursorGraphic();
+        assertTrue(provider.isCursorVisible());
+        assertSame(visibleHostCursor, target.getPointerIcon());
+    }
 }

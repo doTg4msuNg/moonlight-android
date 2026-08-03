@@ -157,6 +157,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private static final int REFERENCE_VERT_RES = 720;
     private static final int DYNAMIC_CURSOR_FLAG_POSITION_PREDICTION = 1 << 0;
     private static final int DYNAMIC_CURSOR_FLAG_CLIENT_POSITION_AUTHORITY = 1 << 1;
+    private static final int DYNAMIC_CURSOR_STATE_FLAG_EMBEDDED_IN_FRAME = 1 << 0;
     private static final long DYNAMIC_NATIVE_CURSOR_HIDE_DELAY_MS = 250;
 
     private static final int STYLUS_DOWN_DEAD_ZONE_DELAY = 100;
@@ -206,6 +207,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private boolean cursorVisible = false;
     private boolean dynamicCursorActive = false;
     private boolean dynamicCursorHostVisible = false;
+    private boolean dynamicCursorEmbeddedInVideo = false;
     private volatile boolean dynamicNativePointerNegotiated = false;
     private boolean dynamicSystemPointerActive = false;
     private boolean dynamicSystemPointerShapeReady = false;
@@ -3564,11 +3566,13 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             streamContainer.getDynamicCursorView().reset();
             dynamicCursorActive = false;
             dynamicCursorHostVisible = false;
+            dynamicCursorEmbeddedInVideo = false;
             dynamicNativePointerNegotiated = false;
             dynamicSystemPointerActive = false;
             dynamicSystemPointerShapeReady = false;
             cancelPendingDynamicSystemPointerHide();
             if (inputCaptureProvider != null) {
+                inputCaptureProvider.restoreCursorGraphic();
                 inputCaptureProvider.clearCustomCursor();
             }
         });
@@ -3839,13 +3843,16 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     @Override
     public void dynamicCursorState(int shapeSerial, int x, int y,
-                                   int sourceWidth, int sourceHeight, boolean visible) {
+                                   int sourceWidth, int sourceHeight, boolean visible, int flags) {
         runOnUiThread(() -> {
-            boolean visibilityChanged = dynamicCursorHostVisible != visible;
+            boolean embeddedInVideo = (flags & DYNAMIC_CURSOR_STATE_FLAG_EMBEDDED_IN_FRAME) != 0;
+            boolean stateChanged = dynamicCursorHostVisible != visible ||
+                    dynamicCursorEmbeddedInVideo != embeddedInVideo;
             dynamicCursorHostVisible = visible;
+            dynamicCursorEmbeddedInVideo = embeddedInVideo;
             streamContainer.getDynamicCursorView().setHostState(
                     shapeSerial, x, y, sourceWidth, sourceHeight, visible);
-            if (visibilityChanged) {
+            if (stateChanged) {
                 updateLocalCursorVisibility();
             }
         });
@@ -3863,7 +3870,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 installDynamicSystemPointerShape();
             } else if (mode == 0) {
                 dynamicCursorHostVisible = false;
+                dynamicCursorEmbeddedInVideo = false;
                 dynamicSystemPointerShapeReady = false;
+                inputCaptureProvider.restoreCursorGraphic();
                 inputCaptureProvider.clearCustomCursor();
             }
             updateLocalCursorVisibility();
@@ -4269,9 +4278,23 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         streamContainer.getDynamicCursorView().setSystemPointerActive(
                 dynamicNativePointerNegotiated);
 
+        // Desktop Duplication can sometimes return a frame with the Windows
+        // cursor already baked into its pixels. In that case, hide only the
+        // Android cursor graphic. Keeping pointer capture unchanged preserves
+        // absolute drag input and prevents the cursor from snapping back.
+        if (useSystemPointer && dynamicCursorEmbeddedInVideo) {
+            cancelPendingDynamicSystemPointerHide();
+            if (!inputCaptureProvider.isCursorVisible()) {
+                inputCaptureProvider.showCursor();
+            }
+            inputCaptureProvider.suppressCursorGraphic();
+            return;
+        }
+
         if (cursorVisible && (!dynamicCursorActive ||
                 (useSystemPointer && dynamicCursorHostVisible))) {
             cancelPendingDynamicSystemPointerHide();
+            inputCaptureProvider.restoreCursorGraphic();
             inputCaptureProvider.showCursor();
         } else if (useSystemPointer && !dynamicCursorHostVisible) {
             // Do not request Android pointer capture while a desktop drag is
@@ -4281,6 +4304,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 cancelPendingDynamicSystemPointerHide();
             } else if (lastButtonState != 0) {
                 cancelPendingDynamicSystemPointerHide();
+                inputCaptureProvider.restoreCursorGraphic();
                 inputCaptureProvider.showCursor();
             } else {
                 scheduleDynamicSystemPointerHide();

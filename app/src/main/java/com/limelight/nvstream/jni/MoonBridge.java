@@ -342,9 +342,9 @@ public class MoonBridge {
     }
 
     public static void bridgeClDynamicCursorState(int shapeSerial, int x, int y,
-                                                   int sourceWidth, int sourceHeight, boolean visible) {
+                                                   int sourceWidth, int sourceHeight, boolean visible, int flags) {
         if (connectionListener != null) {
-            connectionListener.dynamicCursorState(shapeSerial, x, y, sourceWidth, sourceHeight, visible);
+            connectionListener.dynamicCursorState(shapeSerial, x, y, sourceWidth, sourceHeight, visible, flags);
         }
     }
 

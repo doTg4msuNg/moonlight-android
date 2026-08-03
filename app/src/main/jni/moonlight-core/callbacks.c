@@ -108,7 +108,7 @@ Java_com_limelight_nvstream_jni_MoonBridge_init(JNIEnv *env, jclass clazz) {
     BridgeClSetControllerLEDMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeClSetControllerLED", "(SBBB)V");
     BridgeClDynamicCursorOfferMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeClDynamicCursorOffer", "(IIIII)V");
     BridgeClDynamicCursorShapeMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeClDynamicCursorShape", "(IIIII[B)V");
-    BridgeClDynamicCursorStateMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeClDynamicCursorState", "(IIIIIZ)V");
+    BridgeClDynamicCursorStateMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeClDynamicCursorState", "(IIIIIZI)V");
     BridgeClDynamicCursorModeMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeClDynamicCursorMode", "(II)V");
 }
 
@@ -418,10 +418,10 @@ void BridgeClDynamicCursorShape(uint32_t serial, uint16_t width, uint16_t height
 }
 
 void BridgeClDynamicCursorState(uint32_t shapeSerial, int32_t x, int32_t y,
-                                uint16_t sourceWidth, uint16_t sourceHeight, bool visible) {
+                                uint16_t sourceWidth, uint16_t sourceHeight, bool visible, uint8_t flags) {
     JNIEnv* env = GetThreadEnv();
     (*env)->CallStaticVoidMethod(env, GlobalBridgeClass, BridgeClDynamicCursorStateMethod,
-                                (jint)shapeSerial, x, y, sourceWidth, sourceHeight, visible);
+                                (jint)shapeSerial, x, y, sourceWidth, sourceHeight, visible, (jint)flags);
 }
 
 void BridgeClDynamicCursorMode(uint8_t mode, uint32_t shapeSerial) {
