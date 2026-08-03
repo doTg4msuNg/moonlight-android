@@ -135,6 +135,19 @@ public class DynamicCursorViewTest {
         assertEquals(0x80FF0000, bitmap.getPixel(0, 0));
     }
 
+    @Test
+    public void systemPointerMatchesStreamDisplayScale() {
+        view.setShape(17, 8, 8, 3, 4, opaqueWhiteBgra(8, 8));
+        view.setHostState(17, 0, 0, 100, 50, true);
+
+        Bitmap pointer = view.getSystemPointerBitmap();
+
+        assertEquals(16, pointer.getWidth());
+        assertEquals(16, pointer.getHeight());
+        assertEquals(6, view.getSystemPointerHotspotX());
+        assertEquals(8, view.getSystemPointerHotspotY());
+    }
+
     private Object getField(String name) throws Exception {
         java.lang.reflect.Field field = DynamicCursorView.class.getDeclaredField(name);
         field.setAccessible(true);

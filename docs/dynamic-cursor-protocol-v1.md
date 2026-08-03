@@ -32,12 +32,18 @@ the Android pointer graphic and leaves its absolute input state untouched.
 The native Windows-shaped pointer is restored as soon as Apollo reports the
 cursor as separate again.
 
+State flag bit 1 is reserved by the current host and remains zero. Apollo uses
+WGC to exclude the host cursor before capture while a metadata-only DDA stream
+continues sending cursor shapes. If WGC is unavailable, bit 0 remains the safe
+compatibility fallback and Artemis temporarily suppresses its local graphic.
+
 Transient host-hidden states do not enter Android pointer capture while a
 mouse button is held. A short grace interval after button release lets an
 ordinary desktop drag restore visibility without Android moving the pointer
 back to its pre-capture location. Persistent hidden state still enters relative
 pointer capture for FPS games.
 
-Without flag bit 1, `ACTIVE` enables the predictive overlay used by V1. That
+Without client position-authority capability bit 1, `ACTIVE` enables the
+predictive overlay used by V1. That
 fallback shares the decoded surface's scale and translation so fit, fill,
 zoom, and pan do not introduce a second coordinate space.

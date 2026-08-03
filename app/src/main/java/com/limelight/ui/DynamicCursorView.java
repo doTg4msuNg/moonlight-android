@@ -10,6 +10,9 @@ import android.view.View;
 public final class DynamicCursorView extends View {
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private Bitmap bitmap;
+    private Bitmap systemPointerBitmap;
+    private int systemPointerHotspotX;
+    private int systemPointerHotspotY;
     private int shapeSerial;
     private int hotspotX;
     private int hotspotY;
@@ -30,6 +33,7 @@ public final class DynamicCursorView extends View {
 
     public void reset() {
         bitmap = null;
+        systemPointerBitmap = null;
         shapeSerial = 0;
         hostVisible = false;
         active = false;
@@ -62,6 +66,7 @@ public final class DynamicCursorView extends View {
         }
 
         bitmap = Bitmap.createBitmap(argb, width, height, Bitmap.Config.ARGB_8888);
+        systemPointerBitmap = null;
         shapeSerial = serial;
         this.hotspotX = hotspotX;
         this.hotspotY = hotspotY;
@@ -81,6 +86,21 @@ public final class DynamicCursorView extends View {
         return hotspotY;
     }
 
+    public Bitmap getSystemPointerBitmap() {
+        ensureSystemPointerGeometry();
+        return systemPointerBitmap;
+    }
+
+    public int getSystemPointerHotspotX() {
+        ensureSystemPointerGeometry();
+        return systemPointerHotspotX;
+    }
+
+    public int getSystemPointerHotspotY() {
+        ensureSystemPointerGeometry();
+        return systemPointerHotspotY;
+    }
+
     public void setSystemPointerActive(boolean active) {
         if (systemPointerActive != active) {
             systemPointerActive = active;
@@ -88,17 +108,55 @@ public final class DynamicCursorView extends View {
         }
     }
 
-    public void setHostState(int serial, int x, int y, int sourceWidth, int sourceHeight, boolean visible) {
+    public boolean setHostState(int serial, int x, int y, int sourceWidth, int sourceHeight, boolean visible) {
         if (!hasShape(serial)) {
-            return;
+            return false;
         }
+        boolean geometryChanged = this.sourceWidth != sourceWidth ||
+                this.sourceHeight != sourceHeight;
         cursorX = x;
         cursorY = y;
         this.sourceWidth = sourceWidth;
         this.sourceHeight = sourceHeight;
         hostVisible = visible;
+        if (geometryChanged) {
+            systemPointerBitmap = null;
+        }
         if (!systemPointerActive) {
             invalidate();
+        }
+        return geometryChanged;
+    }
+
+    private void ensureSystemPointerGeometry() {
+        if (systemPointerBitmap != null || bitmap == null) {
+            return;
+        }
+
+        float scaleX = sourceWidth > 0 && getWidth() > 0 ?
+                getWidth() / (float) sourceWidth : 1f;
+        float scaleY = sourceHeight > 0 && getHeight() > 0 ?
+                getHeight() / (float) sourceHeight : 1f;
+        int scaledWidth = Math.max(1, Math.round(bitmap.getWidth() * scaleX));
+        int scaledHeight = Math.max(1, Math.round(bitmap.getHeight() * scaleY));
+
+        if (scaledWidth == bitmap.getWidth() && scaledHeight == bitmap.getHeight()) {
+            systemPointerBitmap = bitmap;
+        } else {
+            systemPointerBitmap = Bitmap.createScaledBitmap(
+                    bitmap, scaledWidth, scaledHeight, true);
+        }
+        systemPointerHotspotX = Math.max(0, Math.min(
+                Math.round(hotspotX * scaleX), scaledWidth - 1));
+        systemPointerHotspotY = Math.max(0, Math.min(
+                Math.round(hotspotY * scaleY), scaledHeight - 1));
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        if (w != oldw || h != oldh) {
+            systemPointerBitmap = null;
         }
     }
 

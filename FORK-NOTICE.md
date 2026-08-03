@@ -31,6 +31,10 @@ companion Apollo fork. It:
 - suppresses only the Android cursor graphic when Apollo reports that
   Windows/DWM already embedded the host cursor in the captured frame, avoiding
   duplicate drag cursors without disturbing absolute input;
+- scales Android's custom pointer bitmap and hotspot by the decoded video's
+  source-to-view ratio so it matches the visible Windows cursor size;
+- keeps the Android low-latency pointer visible while Apollo's WGC backend
+  excludes the Windows cursor before capture;
 - reapplies the Windows cursor graphic after Android pointer-capture release;
 - maps the cursor against the rendered video content;
 - maintains correct pointer position during pan/zoom and resolution changes;
