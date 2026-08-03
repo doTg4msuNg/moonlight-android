@@ -22,6 +22,12 @@ the cursor bitmap, hotspot, and visibility. Apollo keeps cursor-free video
 selected across supported shape changes, so a delayed host coordinate can
 never replace or reconcile the locally moving pointer.
 
+Transient host-hidden states do not enter Android pointer capture while a
+mouse button is held. A short grace interval after button release lets an
+ordinary desktop drag restore visibility without Android moving the pointer
+back to its pre-capture location. Persistent hidden state still enters relative
+pointer capture for FPS games.
+
 Without flag bit 1, `ACTIVE` enables the predictive overlay used by V1. That
 fallback shares the decoded surface's scale and translation so fit, fill,
 zoom, and pan do not introduce a second coordinate space.

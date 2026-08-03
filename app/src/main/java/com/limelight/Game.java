@@ -157,6 +157,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private static final int REFERENCE_VERT_RES = 720;
     private static final int DYNAMIC_CURSOR_FLAG_POSITION_PREDICTION = 1 << 0;
     private static final int DYNAMIC_CURSOR_FLAG_CLIENT_POSITION_AUTHORITY = 1 << 1;
+    private static final long DYNAMIC_NATIVE_CURSOR_HIDE_DELAY_MS = 250;
 
     private static final int STYLUS_DOWN_DEAD_ZONE_DELAY = 100;
     private static final int STYLUS_DOWN_DEAD_ZONE_RADIUS = 20;
@@ -208,6 +209,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private volatile boolean dynamicNativePointerNegotiated = false;
     private boolean dynamicSystemPointerActive = false;
     private boolean dynamicSystemPointerShapeReady = false;
+    private Runnable pendingDynamicSystemPointerHide;
     private boolean isPanZoomMode = false;
     private boolean synthClickPending = false;
     private boolean pointerSwiping = false;
@@ -3062,7 +3064,14 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                     }
                 }
 
+                boolean mouseButtonsChanged = lastButtonState != buttonState;
                 lastButtonState = buttonState;
+                if (mouseButtonsChanged && cursorVisible && dynamicNativePointerNegotiated) {
+                    // A host cursor can be transiently hidden for the duration
+                    // of a desktop drag. Reevaluate after each button edge so
+                    // we never enter pointer capture while that drag is active.
+                    updateLocalCursorVisibility();
+                }
             }
             // This case is for fingers
             else {
@@ -3558,6 +3567,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             dynamicNativePointerNegotiated = false;
             dynamicSystemPointerActive = false;
             dynamicSystemPointerShapeReady = false;
+            cancelPendingDynamicSystemPointerHide();
             if (inputCaptureProvider != null) {
                 inputCaptureProvider.clearCustomCursor();
             }
@@ -4246,10 +4256,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         // reconciliation, so delayed cursor-state packets cannot make it jump.
         // Touch/trackpad use and devices without custom PointerIcon support
         // continue using the predictive overlay as a compatibility fallback.
-        boolean useSystemPointer = cursorVisible && dynamicNativePointerNegotiated &&
-                dynamicCursorActive &&
-                inputCaptureProvider.supportsCustomCursor() &&
-                dynamicSystemPointerShapeReady;
+        boolean useSystemPointer = shouldUseDynamicSystemPointer();
         if (dynamicSystemPointerActive != useSystemPointer) {
             LimeLog.info("Dynamic cursor renderer: " +
                     (useSystemPointer ? "Android system pointer" : "predictive overlay"));
@@ -4259,9 +4266,54 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
         if (cursorVisible && (!dynamicCursorActive ||
                 (useSystemPointer && dynamicCursorHostVisible))) {
+            cancelPendingDynamicSystemPointerHide();
             inputCaptureProvider.showCursor();
+        } else if (useSystemPointer && !dynamicCursorHostVisible) {
+            // Do not request Android pointer capture while a desktop drag is
+            // active. Releasing that capture would restore the pointer to its
+            // pre-drag location and produce a visible jump.
+            if (!inputCaptureProvider.isCursorVisible()) {
+                cancelPendingDynamicSystemPointerHide();
+            } else if (lastButtonState != 0) {
+                cancelPendingDynamicSystemPointerHide();
+                inputCaptureProvider.showCursor();
+            } else {
+                scheduleDynamicSystemPointerHide();
+            }
         } else {
+            cancelPendingDynamicSystemPointerHide();
             inputCaptureProvider.hideCursor();
+        }
+    }
+
+    private boolean shouldUseDynamicSystemPointer() {
+        return cursorVisible && dynamicNativePointerNegotiated &&
+                dynamicCursorActive && inputCaptureProvider != null &&
+                inputCaptureProvider.supportsCustomCursor() &&
+                dynamicSystemPointerShapeReady;
+    }
+
+    private void scheduleDynamicSystemPointerHide() {
+        if (pendingDynamicSystemPointerHide != null) {
+            return;
+        }
+
+        pendingDynamicSystemPointerHide = () -> {
+            pendingDynamicSystemPointerHide = null;
+            if (inputCaptureProvider != null && shouldUseDynamicSystemPointer() &&
+                    !dynamicCursorHostVisible && lastButtonState == 0 &&
+                    inputCaptureProvider.isCursorVisible()) {
+                inputCaptureProvider.hideCursor();
+            }
+        };
+        timerHandler.postDelayed(pendingDynamicSystemPointerHide,
+                DYNAMIC_NATIVE_CURSOR_HIDE_DELAY_MS);
+    }
+
+    private void cancelPendingDynamicSystemPointerHide() {
+        if (pendingDynamicSystemPointerHide != null && timerHandler != null) {
+            timerHandler.removeCallbacks(pendingDynamicSystemPointerHide);
+            pendingDynamicSystemPointerHide = null;
         }
     }
 

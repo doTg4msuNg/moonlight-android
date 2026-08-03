@@ -63,13 +63,17 @@ public class AndroidNativePointerCaptureProvider extends AndroidPointerIconCaptu
 
     @Override
     public void showCursor() {
-        super.showCursor();
-
         // It is important to unregister the listener *before* releasing pointer capture,
         // because releasing pointer capture can cause an onInputDeviceChanged() callback
         // for devices with a touchpad (like a DS4 controller).
         inputManager.unregisterInputDeviceListener(this);
         targetView.releasePointerCapture();
+
+        // Releasing pointer capture can restore Android's default icon. Apply
+        // the host-provided icon only after release, then once more on the next
+        // UI loop in case the framework completes the release asynchronously.
+        super.showCursor();
+        targetView.post(this::applyVisibleCursor);
     }
 
     @Override

@@ -23,6 +23,9 @@ companion Apollo fork. It:
   reconciliation jitter for a physical mouse;
 - negotiates client position authority so cursor-shape handoffs never switch
   back to a host-position overlay or a composited video cursor;
+- defers host-hidden pointer capture while a mouse button is held so releasing
+  a desktop drag cannot restore the Android pointer to its pre-drag position;
+- reapplies the Windows cursor graphic after Android pointer-capture release;
 - maps the cursor against the rendered video content;
 - maintains correct pointer position during pan/zoom and resolution changes;
 - automatically hides the remote cursor during relative/raw mouse input used

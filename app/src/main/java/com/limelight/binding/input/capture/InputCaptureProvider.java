@@ -26,6 +26,10 @@ public abstract class InputCaptureProvider {
         return isCapturing;
     }
 
+    public boolean isCursorVisible() {
+        return isCursorVisible;
+    }
+
     public void showCursor() {
         isCursorVisible = true;
     }

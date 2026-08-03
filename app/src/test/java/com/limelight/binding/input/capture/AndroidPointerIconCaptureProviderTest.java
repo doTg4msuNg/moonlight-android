@@ -2,6 +2,7 @@ package com.limelight.binding.input.capture;
 
 import android.app.Activity;
 import android.graphics.Bitmap;
+import android.os.Looper;
 import android.view.PointerIcon;
 import android.view.View;
 
@@ -9,6 +10,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 
 import static org.junit.Assert.assertNotNull;
@@ -32,6 +34,7 @@ public class AndroidPointerIconCaptureProviderTest {
         provider.showCursor();
 
         assertTrue(provider.supportsCustomCursor());
+        assertTrue(provider.isCursorVisible());
         PointerIcon visibleHostCursor = target.getPointerIcon();
         assertNotNull(visibleHostCursor);
 
@@ -44,5 +47,26 @@ public class AndroidPointerIconCaptureProviderTest {
 
         provider.clearCustomCursor();
         assertNull(target.getPointerIcon());
+    }
+
+    @Test
+    public void nativeCaptureReleaseReappliesHostShape() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        View target = new View(activity);
+        AndroidNativePointerCaptureProvider provider =
+                new AndroidNativePointerCaptureProvider(activity, target);
+        Bitmap cursor = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888);
+
+        assertTrue(provider.setCustomCursor(cursor, 2, 5));
+        provider.showCursor();
+        PointerIcon visibleHostCursor = target.getPointerIcon();
+        assertNotNull(visibleHostCursor);
+
+        provider.hideCursor();
+        provider.showCursor();
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+        assertTrue(provider.isCursorVisible());
+        assertSame(visibleHostCursor, target.getPointerIcon());
     }
 }

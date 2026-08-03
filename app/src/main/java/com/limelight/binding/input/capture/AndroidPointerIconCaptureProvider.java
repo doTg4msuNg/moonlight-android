@@ -66,6 +66,13 @@ public class AndroidPointerIconCaptureProvider extends InputCaptureProvider {
     @Override
     public void showCursor() {
         super.showCursor();
+        applyVisibleCursor();
+    }
+
+    protected void applyVisibleCursor() {
+        if (!isCursorVisible) {
+            return;
+        }
         targetView.setPointerIcon(customCursor);
     }
 }
