@@ -5,9 +5,13 @@ the matching Apollo source tree:
 
 `docs/dynamic-cursor-protocol-v1.md`
 
-The client accepts version 1, premultiplied BGRA8 color shapes up to 256 by 256
-pixels and reassembles reliable `CURSOR_SHAPE_CHUNK` packets. Capability flag
-bit 0 advertises local prediction. Flag bit 1 advertises a client-authoritative
+The client accepts version 1 cursor shapes up to 256 by 256 pixels and
+reassembles reliable `CURSOR_SHAPE_CHUNK` packets. Format bit 0 carries the
+premultiplied BGRA8 pixels used by previous builds. Format bit 1 appends one
+packed bit per pixel identifying Windows inverse-mask pixels. For those pixels,
+Artemis keeps black-on-light and white-on-dark bitmap variants while all
+ordinary pixels remain unchanged. Capability flag bit 0 advertises local
+prediction. Flag bit 1 advertises a client-authoritative
 Android system pointer when `Use local mouse cursor` is enabled.
 
 The client responds to an offer only in 2D render mode. It does not acknowledge
@@ -32,10 +36,13 @@ the Android pointer graphic and leaves its absolute input state untouched.
 The native Windows-shaped pointer is restored as soon as Apollo reports the
 cursor as separate again.
 
-State flag bit 1 is reserved by the current host and remains zero. Apollo uses
-WGC to exclude the host cursor before capture while a metadata-only DDA stream
-continues sending cursor shapes. If WGC is unavailable, bit 0 remains the safe
-compatibility fallback and Artemis temporarily suppresses its local graphic.
+State flag bit 1 reports whether Apollo sampled a dark desktop background under
+the Windows cursor. Artemis uses it only for inverse-mask pixels, selecting the
+white variant on dark content and the black variant on light content. Apollo
+uses WGC to exclude the host cursor before capture while a metadata-only DDA
+stream continues sending cursor shapes. If WGC is unavailable, bit 0 remains
+the safe compatibility fallback and Artemis temporarily suppresses its local
+graphic.
 
 Transient host-hidden states do not enter Android pointer capture while a
 mouse button is held. A short grace interval after button release lets an

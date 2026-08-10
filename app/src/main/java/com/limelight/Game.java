@@ -157,7 +157,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private static final int REFERENCE_VERT_RES = 720;
     private static final int DYNAMIC_CURSOR_FLAG_POSITION_PREDICTION = 1 << 0;
     private static final int DYNAMIC_CURSOR_FLAG_CLIENT_POSITION_AUTHORITY = 1 << 1;
+    private static final int DYNAMIC_CURSOR_FORMAT_BGRA8 = 1 << 0;
+    private static final int DYNAMIC_CURSOR_FORMAT_INVERSE_MASK = 1 << 1;
     private static final int DYNAMIC_CURSOR_STATE_FLAG_EMBEDDED_IN_FRAME = 1 << 0;
+    private static final int DYNAMIC_CURSOR_STATE_FLAG_BACKGROUND_DARK = 1 << 1;
     private static final long DYNAMIC_NATIVE_CURSOR_HIDE_DELAY_MS = 250;
 
     private static final int STYLUS_DOWN_DEAD_ZONE_DELAY = 100;
@@ -3810,7 +3813,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     public void dynamicCursorOffer(int version, int formats, int maxWidth, int maxHeight, int flags) {
         if (prefConfig.enableDynamicRemoteCursor &&
                 streamContainer.supportsDynamicCursorOverlay() &&
-                version == 1 && (formats & 1) != 0 && maxWidth >= 256 && maxHeight >= 256) {
+                version == 1 && (formats & DYNAMIC_CURSOR_FORMAT_BGRA8) != 0 && maxWidth >= 256 && maxHeight >= 256) {
             dynamicNativePointerNegotiated = cursorVisible && inputCaptureProvider != null &&
                     inputCaptureProvider.supportsCustomCursor() &&
                     (flags & DYNAMIC_CURSOR_FLAG_CLIENT_POSITION_AUTHORITY) != 0;
@@ -3818,7 +3821,12 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             if (dynamicNativePointerNegotiated) {
                 capabilityFlags |= DYNAMIC_CURSOR_FLAG_CLIENT_POSITION_AUTHORITY;
             }
-            conn.sendDynamicCursorCapabilities(1, 1, 256, 256, capabilityFlags);
+            int capabilityFormats = DYNAMIC_CURSOR_FORMAT_BGRA8;
+            if ((formats & DYNAMIC_CURSOR_FORMAT_INVERSE_MASK) != 0) {
+                capabilityFormats |= DYNAMIC_CURSOR_FORMAT_INVERSE_MASK;
+            }
+            conn.sendDynamicCursorCapabilities(
+                    1, capabilityFormats, 256, 256, capabilityFlags);
         }
     }
 
@@ -3846,12 +3854,13 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                                    int sourceWidth, int sourceHeight, boolean visible, int flags) {
         runOnUiThread(() -> {
             boolean embeddedInVideo = (flags & DYNAMIC_CURSOR_STATE_FLAG_EMBEDDED_IN_FRAME) != 0;
+            boolean backgroundDark = (flags & DYNAMIC_CURSOR_STATE_FLAG_BACKGROUND_DARK) != 0;
             boolean stateChanged = dynamicCursorHostVisible != visible ||
                     dynamicCursorEmbeddedInVideo != embeddedInVideo;
             dynamicCursorHostVisible = visible;
             dynamicCursorEmbeddedInVideo = embeddedInVideo;
             boolean pointerGeometryChanged = streamContainer.getDynamicCursorView().setHostState(
-                    shapeSerial, x, y, sourceWidth, sourceHeight, visible);
+                    shapeSerial, x, y, sourceWidth, sourceHeight, visible, backgroundDark);
             if (pointerGeometryChanged && dynamicNativePointerNegotiated &&
                     streamContainer.getDynamicCursorView().hasShape(shapeSerial)) {
                 installDynamicSystemPointerShape();

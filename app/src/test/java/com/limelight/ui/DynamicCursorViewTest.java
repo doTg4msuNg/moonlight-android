@@ -148,6 +148,29 @@ public class DynamicCursorViewTest {
         assertEquals(8, view.getSystemPointerHotspotY());
     }
 
+    @Test
+    public void inversePixelAdaptsToSampledBackground() {
+        byte[] shapeWithInverseMask = {
+                0, 0, 0, (byte) 0xFF,
+                0x01
+        };
+        view.setShape(18, 1, 1, 0, 0, shapeWithInverseMask);
+
+        view.setHostState(18, 0, 0, 100, 50, true, false);
+        assertEquals(0xFF000000, view.getSystemPointerBitmap().getPixel(0, 0));
+
+        assertTrue(view.setHostState(18, 0, 0, 100, 50, true, true));
+        assertEquals(0xFFFFFFFF, view.getSystemPointerBitmap().getPixel(0, 0));
+    }
+
+    @Test
+    public void ordinaryPixelDoesNotChangeWithBackgroundFlag() {
+        view.setShape(19, 1, 1, 0, 0, opaqueWhiteBgra());
+        view.setHostState(19, 0, 0, 100, 50, true, true);
+
+        assertEquals(0xFFFFFFFF, view.getSystemPointerBitmap().getPixel(0, 0));
+    }
+
     private Object getField(String name) throws Exception {
         java.lang.reflect.Field field = DynamicCursorView.class.getDeclaredField(name);
         field.setAccessible(true);

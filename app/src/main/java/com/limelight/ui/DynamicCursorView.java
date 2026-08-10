@@ -10,6 +10,7 @@ import android.view.View;
 public final class DynamicCursorView extends View {
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private Bitmap bitmap;
+    private Bitmap darkBackgroundBitmap;
     private Bitmap systemPointerBitmap;
     private int systemPointerHotspotX;
     private int systemPointerHotspotY;
@@ -23,6 +24,8 @@ public final class DynamicCursorView extends View {
     private boolean hostVisible;
     private boolean active;
     private boolean systemPointerActive;
+    private boolean hasInversePixels;
+    private boolean backgroundDark;
 
     public DynamicCursorView(Context context) {
         super(context);
@@ -33,11 +36,14 @@ public final class DynamicCursorView extends View {
 
     public void reset() {
         bitmap = null;
+        darkBackgroundBitmap = null;
         systemPointerBitmap = null;
         shapeSerial = 0;
         hostVisible = false;
         active = false;
         systemPointerActive = false;
+        hasInversePixels = false;
+        backgroundDark = false;
         invalidate();
     }
 
@@ -46,12 +52,21 @@ public final class DynamicCursorView extends View {
     }
 
     public void setShape(int serial, int width, int height, int hotspotX, int hotspotY, byte[] premultipliedBgra) {
-        if (width <= 0 || height <= 0 || premultipliedBgra == null ||
-                premultipliedBgra.length != width * height * 4) {
+        if (width <= 0 || height <= 0 || premultipliedBgra == null) {
             return;
         }
 
-        int[] argb = new int[width * height];
+        int pixelCount = width * height;
+        int pixelBytes = pixelCount * 4;
+        int inverseMaskBytes = (pixelCount + 7) / 8;
+        boolean hasInverseMask = premultipliedBgra.length == pixelBytes + inverseMaskBytes;
+        if (premultipliedBgra.length != pixelBytes && !hasInverseMask) {
+            return;
+        }
+
+        int[] argb = new int[pixelCount];
+        int[] darkArgb = hasInverseMask ? new int[pixelCount] : null;
+        boolean containsInversePixels = false;
         for (int i = 0, p = 0; i < argb.length; i++, p += 4) {
             int b = premultipliedBgra[p] & 0xFF;
             int g = premultipliedBgra[p + 1] & 0xFF;
@@ -62,11 +77,28 @@ public final class DynamicCursorView extends View {
                 g = Math.min(255, (g * 255 + a / 2) / a);
                 b = Math.min(255, (b * 255 + a / 2) / a);
             }
-            argb[i] = (a << 24) | (r << 16) | (g << 8) | b;
+            int color = (a << 24) | (r << 16) | (g << 8) | b;
+            boolean inverse = hasInverseMask &&
+                    ((premultipliedBgra[pixelBytes + i / 8] & 0xFF) &
+                            (1 << (i & 7))) != 0;
+            if (inverse) {
+                argb[i] = 0xFF000000;
+                darkArgb[i] = 0xFFFFFFFF;
+                containsInversePixels = true;
+            } else {
+                argb[i] = color;
+                if (darkArgb != null) {
+                    darkArgb[i] = color;
+                }
+            }
         }
 
         bitmap = Bitmap.createBitmap(argb, width, height, Bitmap.Config.ARGB_8888);
+        darkBackgroundBitmap = containsInversePixels ?
+                Bitmap.createBitmap(darkArgb, width, height, Bitmap.Config.ARGB_8888) : null;
         systemPointerBitmap = null;
+        hasInversePixels = containsInversePixels;
+        backgroundDark = false;
         shapeSerial = serial;
         this.hotspotX = hotspotX;
         this.hotspotY = hotspotY;
@@ -75,7 +107,7 @@ public final class DynamicCursorView extends View {
     }
 
     public Bitmap getCursorBitmap() {
-        return bitmap;
+        return getActiveBitmap();
     }
 
     public int getHotspotX() {
@@ -109,23 +141,35 @@ public final class DynamicCursorView extends View {
     }
 
     public boolean setHostState(int serial, int x, int y, int sourceWidth, int sourceHeight, boolean visible) {
+        return setHostState(serial, x, y, sourceWidth, sourceHeight, visible, false);
+    }
+
+    public boolean setHostState(int serial, int x, int y, int sourceWidth, int sourceHeight,
+                                boolean visible, boolean backgroundDark) {
         if (!hasShape(serial)) {
             return false;
         }
         boolean geometryChanged = this.sourceWidth != sourceWidth ||
                 this.sourceHeight != sourceHeight;
+        boolean contrastChanged = hasInversePixels && this.backgroundDark != backgroundDark;
         cursorX = x;
         cursorY = y;
         this.sourceWidth = sourceWidth;
         this.sourceHeight = sourceHeight;
         hostVisible = visible;
-        if (geometryChanged) {
+        this.backgroundDark = backgroundDark;
+        if (geometryChanged || contrastChanged) {
             systemPointerBitmap = null;
         }
         if (!systemPointerActive) {
             invalidate();
         }
-        return geometryChanged;
+        return geometryChanged || contrastChanged;
+    }
+
+    private Bitmap getActiveBitmap() {
+        return backgroundDark && darkBackgroundBitmap != null ?
+                darkBackgroundBitmap : bitmap;
     }
 
     private void ensureSystemPointerGeometry() {
@@ -133,18 +177,19 @@ public final class DynamicCursorView extends View {
             return;
         }
 
+        Bitmap pointerBitmap = getActiveBitmap();
         float scaleX = sourceWidth > 0 && getWidth() > 0 ?
                 getWidth() / (float) sourceWidth : 1f;
         float scaleY = sourceHeight > 0 && getHeight() > 0 ?
                 getHeight() / (float) sourceHeight : 1f;
-        int scaledWidth = Math.max(1, Math.round(bitmap.getWidth() * scaleX));
-        int scaledHeight = Math.max(1, Math.round(bitmap.getHeight() * scaleY));
+        int scaledWidth = Math.max(1, Math.round(pointerBitmap.getWidth() * scaleX));
+        int scaledHeight = Math.max(1, Math.round(pointerBitmap.getHeight() * scaleY));
 
-        if (scaledWidth == bitmap.getWidth() && scaledHeight == bitmap.getHeight()) {
-            systemPointerBitmap = bitmap;
+        if (scaledWidth == pointerBitmap.getWidth() && scaledHeight == pointerBitmap.getHeight()) {
+            systemPointerBitmap = pointerBitmap;
         } else {
             systemPointerBitmap = Bitmap.createScaledBitmap(
-                    bitmap, scaledWidth, scaledHeight, true);
+                    pointerBitmap, scaledWidth, scaledHeight, true);
         }
         systemPointerHotspotX = Math.max(0, Math.min(
                 Math.round(hotspotX * scaleX), scaledWidth - 1));
@@ -243,6 +288,7 @@ public final class DynamicCursorView extends View {
             return;
         }
 
+        Bitmap pointerBitmap = getActiveBitmap();
         float scaleX = getWidth() / (float) sourceWidth;
         float scaleY = getHeight() / (float) sourceHeight;
         float left = cursorX * scaleX;
@@ -250,9 +296,9 @@ public final class DynamicCursorView extends View {
         RectF destination = new RectF(
                 left,
                 top,
-                left + bitmap.getWidth() * scaleX,
-                top + bitmap.getHeight() * scaleY
+                left + pointerBitmap.getWidth() * scaleX,
+                top + pointerBitmap.getHeight() * scaleY
         );
-        canvas.drawBitmap(bitmap, null, destination, paint);
+        canvas.drawBitmap(pointerBitmap, null, destination, paint);
     }
 }
