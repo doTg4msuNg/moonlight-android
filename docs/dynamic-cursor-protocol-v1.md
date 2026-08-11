@@ -9,9 +9,10 @@ The client accepts version 1 cursor shapes up to 256 by 256 pixels and
 reassembles reliable `CURSOR_SHAPE_CHUNK` packets. Format bit 0 carries the
 premultiplied BGRA8 pixels used by previous builds. Format bit 1 appends one
 packed bit per pixel identifying Windows inverse-mask pixels. For those pixels,
-Artemis keeps black-on-light and white-on-dark bitmap variants while all
-ordinary pixels remain unchanged. Capability flag bit 0 advertises local
-prediction. Flag bit 1 advertises a client-authoritative
+Artemis Fix2 renders a stable black core with a one-source-pixel white outline
+inside transparent cursor padding. Ordinary non-transparent cursor pixels
+remain unchanged. Capability flag bit 0 advertises local prediction. Flag bit
+1 advertises a client-authoritative
 Android system pointer when `Use local mouse cursor` is enabled.
 
 The client responds to an offer only in 2D render mode. It does not acknowledge
@@ -37,9 +38,10 @@ The native Windows-shaped pointer is restored as soon as Apollo reports the
 cursor as separate again.
 
 State flag bit 1 reports whether Apollo sampled a dark desktop background under
-the Windows cursor. Artemis uses it only for inverse-mask pixels, selecting the
-white variant on dark content and the black variant on light content. Apollo
-uses WGC to exclude the host cursor before capture while a metadata-only DDA
+the Windows cursor. Artemis Fix2 accepts this bit for wire compatibility but
+does not use it to change the native pointer graphic, avoiding a contrast-state
+race between the locally moving pointer and delayed host video. Apollo uses WGC
+to exclude the host cursor before capture while a metadata-only DDA
 stream continues sending cursor shapes. If WGC is unavailable, bit 0 remains
 the safe compatibility fallback and Artemis temporarily suppresses its local
 graphic.

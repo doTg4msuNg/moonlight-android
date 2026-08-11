@@ -149,18 +149,36 @@ public class DynamicCursorViewTest {
     }
 
     @Test
-    public void inversePixelAdaptsToSampledBackground() {
-        byte[] shapeWithInverseMask = {
-                0, 0, 0, (byte) 0xFF,
-                0x01
-        };
-        view.setShape(18, 1, 1, 0, 0, shapeWithInverseMask);
+    public void inversePixelUsesFixedHighContrastOutline() {
+        byte[] shapeWithInverseMask = new byte[3 * 3 * 4 + 2];
+        shapeWithInverseMask[3 * 3 * 4] = 0x10;
+        view.setShape(18, 3, 3, 1, 1, shapeWithInverseMask);
 
-        view.setHostState(18, 0, 0, 100, 50, true, false);
-        assertEquals(0xFF000000, view.getSystemPointerBitmap().getPixel(0, 0));
+        Bitmap cursor = view.getCursorBitmap();
+        assertEquals(0xFF000000, cursor.getPixel(1, 1));
+        assertEquals(0xFFFFFFFF, cursor.getPixel(0, 0));
+        assertEquals(0xFFFFFFFF, cursor.getPixel(1, 0));
 
-        assertTrue(view.setHostState(18, 0, 0, 100, 50, true, true));
-        assertEquals(0xFFFFFFFF, view.getSystemPointerBitmap().getPixel(0, 0));
+        assertTrue(view.setHostState(18, 0, 0, 100, 50, true, false));
+        assertFalse(view.setHostState(18, 0, 0, 100, 50, true, true));
+        assertEquals(0xFF000000, view.getCursorBitmap().getPixel(1, 1));
+        assertEquals(0xFFFFFFFF, view.getCursorBitmap().getPixel(0, 0));
+    }
+
+    @Test
+    public void inverseOutlineDoesNotOverwriteOrdinaryCursorPixels() {
+        byte[] shapeWithInverseMask = new byte[3 * 3 * 4 + 2];
+        int topCenter = 1 * 4;
+        shapeWithInverseMask[topCenter + 2] = (byte) 0xFF;
+        shapeWithInverseMask[topCenter + 3] = (byte) 0xFF;
+        shapeWithInverseMask[3 * 3 * 4] = 0x10;
+
+        view.setShape(20, 3, 3, 1, 1, shapeWithInverseMask);
+
+        Bitmap cursor = view.getCursorBitmap();
+        assertEquals(0xFFFF0000, cursor.getPixel(1, 0));
+        assertEquals(0xFFFFFFFF, cursor.getPixel(0, 0));
+        assertEquals(0xFF000000, cursor.getPixel(1, 1));
     }
 
     @Test

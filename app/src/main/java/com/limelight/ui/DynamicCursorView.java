@@ -10,7 +10,6 @@ import android.view.View;
 public final class DynamicCursorView extends View {
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private Bitmap bitmap;
-    private Bitmap darkBackgroundBitmap;
     private Bitmap systemPointerBitmap;
     private int systemPointerHotspotX;
     private int systemPointerHotspotY;
@@ -24,8 +23,6 @@ public final class DynamicCursorView extends View {
     private boolean hostVisible;
     private boolean active;
     private boolean systemPointerActive;
-    private boolean hasInversePixels;
-    private boolean backgroundDark;
 
     public DynamicCursorView(Context context) {
         super(context);
@@ -36,14 +33,11 @@ public final class DynamicCursorView extends View {
 
     public void reset() {
         bitmap = null;
-        darkBackgroundBitmap = null;
         systemPointerBitmap = null;
         shapeSerial = 0;
         hostVisible = false;
         active = false;
         systemPointerActive = false;
-        hasInversePixels = false;
-        backgroundDark = false;
         invalidate();
     }
 
@@ -65,8 +59,8 @@ public final class DynamicCursorView extends View {
         }
 
         int[] argb = new int[pixelCount];
-        int[] darkArgb = hasInverseMask ? new int[pixelCount] : null;
-        boolean containsInversePixels = false;
+        boolean[] inversePixels = hasInverseMask ? new boolean[pixelCount] : null;
+
         for (int i = 0, p = 0; i < argb.length; i++, p += 4) {
             int b = premultipliedBgra[p] & 0xFF;
             int g = premultipliedBgra[p + 1] & 0xFF;
@@ -78,27 +72,44 @@ public final class DynamicCursorView extends View {
                 b = Math.min(255, (b * 255 + a / 2) / a);
             }
             int color = (a << 24) | (r << 16) | (g << 8) | b;
-            boolean inverse = hasInverseMask &&
-                    ((premultipliedBgra[pixelBytes + i / 8] & 0xFF) &
-                            (1 << (i & 7))) != 0;
-            if (inverse) {
-                argb[i] = 0xFF000000;
-                darkArgb[i] = 0xFFFFFFFF;
-                containsInversePixels = true;
-            } else {
-                argb[i] = color;
-                if (darkArgb != null) {
-                    darkArgb[i] = color;
+            argb[i] = color;
+            if (inversePixels != null) {
+                inversePixels[i] =
+                        ((premultipliedBgra[pixelBytes + i / 8] & 0xFF) &
+                                (1 << (i & 7))) != 0;
+            }
+        }
+
+        if (inversePixels != null) {
+            // Windows inverse-mask cursors depend on the pixels below them,
+            // but a locally rendered Android pointer is ahead of the host
+            // video. Render a stable Parsec-style cursor instead: preserve
+            // ordinary cursor pixels, add a one-source-pixel white outline
+            // only in transparent padding, then draw the inverse core black.
+            for (int i = 0; i < pixelCount; i++) {
+                if (!inversePixels[i]) {
+                    continue;
+                }
+                int centerX = i % width;
+                int centerY = i / width;
+                for (int y = Math.max(0, centerY - 1); y <= Math.min(height - 1, centerY + 1); y++) {
+                    for (int x = Math.max(0, centerX - 1); x <= Math.min(width - 1, centerX + 1); x++) {
+                        int neighbor = y * width + x;
+                        if (!inversePixels[neighbor] && (argb[neighbor] >>> 24) == 0) {
+                            argb[neighbor] = 0xFFFFFFFF;
+                        }
+                    }
+                }
+            }
+            for (int i = 0; i < pixelCount; i++) {
+                if (inversePixels[i]) {
+                    argb[i] = 0xFF000000;
                 }
             }
         }
 
         bitmap = Bitmap.createBitmap(argb, width, height, Bitmap.Config.ARGB_8888);
-        darkBackgroundBitmap = containsInversePixels ?
-                Bitmap.createBitmap(darkArgb, width, height, Bitmap.Config.ARGB_8888) : null;
         systemPointerBitmap = null;
-        hasInversePixels = containsInversePixels;
-        backgroundDark = false;
         shapeSerial = serial;
         this.hotspotX = hotspotX;
         this.hotspotY = hotspotY;
@@ -107,7 +118,7 @@ public final class DynamicCursorView extends View {
     }
 
     public Bitmap getCursorBitmap() {
-        return getActiveBitmap();
+        return bitmap;
     }
 
     public int getHotspotX() {
@@ -151,25 +162,18 @@ public final class DynamicCursorView extends View {
         }
         boolean geometryChanged = this.sourceWidth != sourceWidth ||
                 this.sourceHeight != sourceHeight;
-        boolean contrastChanged = hasInversePixels && this.backgroundDark != backgroundDark;
         cursorX = x;
         cursorY = y;
         this.sourceWidth = sourceWidth;
         this.sourceHeight = sourceHeight;
         hostVisible = visible;
-        this.backgroundDark = backgroundDark;
-        if (geometryChanged || contrastChanged) {
+        if (geometryChanged) {
             systemPointerBitmap = null;
         }
         if (!systemPointerActive) {
             invalidate();
         }
-        return geometryChanged || contrastChanged;
-    }
-
-    private Bitmap getActiveBitmap() {
-        return backgroundDark && darkBackgroundBitmap != null ?
-                darkBackgroundBitmap : bitmap;
+        return geometryChanged;
     }
 
     private void ensureSystemPointerGeometry() {
@@ -177,7 +181,7 @@ public final class DynamicCursorView extends View {
             return;
         }
 
-        Bitmap pointerBitmap = getActiveBitmap();
+        Bitmap pointerBitmap = bitmap;
         float scaleX = sourceWidth > 0 && getWidth() > 0 ?
                 getWidth() / (float) sourceWidth : 1f;
         float scaleY = sourceHeight > 0 && getHeight() > 0 ?
@@ -288,7 +292,7 @@ public final class DynamicCursorView extends View {
             return;
         }
 
-        Bitmap pointerBitmap = getActiveBitmap();
+        Bitmap pointerBitmap = bitmap;
         float scaleX = getWidth() / (float) sourceWidth;
         float scaleY = getHeight() / (float) sourceHeight;
         float left = cursorX * scaleX;
