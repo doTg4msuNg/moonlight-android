@@ -140,6 +140,14 @@ public class DynamicCursorViewTest {
         view.setHostState(21, 60, 30, 100, 50, true);
         assertEquals(27, getIntField("cursorX"));
         assertEquals(15, getIntField("cursorY"));
+
+        assertTrue(view.synchronizeToLatestHostPosition());
+        assertEquals(60, getIntField("cursorX"));
+        assertEquals(30, getIntField("cursorY"));
+        assertEquals(63, view.getCursorHotspotSourceX());
+        assertEquals(34, view.getCursorHotspotSourceY());
+        assertEquals(100, view.getSourceWidth());
+        assertEquals(50, view.getSourceHeight());
     }
 
     @Test

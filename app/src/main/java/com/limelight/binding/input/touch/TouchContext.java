@@ -3,7 +3,10 @@ package com.limelight.binding.input.touch;
 public interface TouchContext {
     @FunctionalInterface
     interface RelativeMouseMoveListener {
-        void onRelativeMouseMove(short deltaX, short deltaY, boolean viewCoordinates);
+        // Return true when the listener sent a replacement input packet and
+        // the context must not also send its normal relative mouse packet.
+        boolean onRelativeMouseMove(short deltaX, short deltaY,
+                                    boolean viewCoordinates);
     }
 
     int getActionIndex();

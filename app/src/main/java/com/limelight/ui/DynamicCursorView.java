@@ -25,6 +25,9 @@ public final class DynamicCursorView extends View {
     private boolean systemPointerActive;
     private boolean clientPositionAuthoritative;
     private boolean hasCursorPosition;
+    private int latestHostCursorX;
+    private int latestHostCursorY;
+    private boolean hasLatestHostCursorPosition;
 
     public DynamicCursorView(Context context) {
         super(context);
@@ -42,6 +45,7 @@ public final class DynamicCursorView extends View {
         systemPointerActive = false;
         clientPositionAuthoritative = false;
         hasCursorPosition = false;
+        hasLatestHostCursorPosition = false;
         invalidate();
     }
 
@@ -120,6 +124,7 @@ public final class DynamicCursorView extends View {
         shapeSerial = serial;
         this.hotspotX = hotspotX;
         this.hotspotY = hotspotY;
+        hasLatestHostCursorPosition = false;
         if (preserveHotspotPosition) {
             cursorX = oldHotspotSourceX - hotspotX;
             cursorY = oldHotspotSourceY - hotspotY;
@@ -174,6 +179,9 @@ public final class DynamicCursorView extends View {
         }
         boolean geometryChanged = this.sourceWidth != sourceWidth ||
                 this.sourceHeight != sourceHeight;
+        latestHostCursorX = x;
+        latestHostCursorY = y;
+        hasLatestHostCursorPosition = true;
         if (!clientPositionAuthoritative || !hasCursorPosition) {
             cursorX = x;
             cursorY = y;
@@ -189,6 +197,36 @@ public final class DynamicCursorView extends View {
             invalidate();
         }
         return geometryChanged;
+    }
+
+    public boolean synchronizeToLatestHostPosition() {
+        if (!hasLatestHostCursorPosition) {
+            return false;
+        }
+        cursorX = latestHostCursorX;
+        cursorY = latestHostCursorY;
+        hasCursorPosition = true;
+        clampCursorToSource();
+        if (!systemPointerActive) {
+            invalidate();
+        }
+        return true;
+    }
+
+    public int getCursorHotspotSourceX() {
+        return cursorX + hotspotX;
+    }
+
+    public int getCursorHotspotSourceY() {
+        return cursorY + hotspotY;
+    }
+
+    public int getSourceWidth() {
+        return sourceWidth;
+    }
+
+    public int getSourceHeight() {
+        return sourceHeight;
     }
 
     private void ensureSystemPointerGeometry() {

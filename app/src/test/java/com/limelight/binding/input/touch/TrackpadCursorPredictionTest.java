@@ -19,6 +19,8 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.anyShort;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = {33})
@@ -34,6 +36,7 @@ public class TrackpadCursorPredictionTest {
                     predicted[0] = deltaX;
                     predicted[1] = deltaY;
                     viewCoordinates[0] = usesViewCoordinates;
+                    return false;
                 });
 
         context.setPointerCount(1);
@@ -64,6 +67,7 @@ public class TrackpadCursorPredictionTest {
                     predicted[0] = deltaX;
                     predicted[1] = deltaY;
                     viewCoordinates[0] = usesViewCoordinates;
+                    return false;
                 });
 
         context.setPointerCount(1);
@@ -73,6 +77,24 @@ public class TrackpadCursorPredictionTest {
         assertTrue(predicted[0] != Integer.MIN_VALUE);
         assertArrayEquals(sent, predicted);
         assertFalse(viewCoordinates[0]);
+    }
+
+    @Test
+    public void handledTrackpadMoveDoesNotAlsoSendRelativePacket() {
+        NvConnection connection = mock(NvConnection.class);
+        boolean[] handled = {false};
+        TrackpadContext context = new TrackpadContext(connection, 0,
+                (deltaX, deltaY, usesViewCoordinates) -> {
+                    handled[0] = true;
+                    return true;
+                });
+
+        context.setPointerCount(1);
+        context.touchDownEvent(0, 0, 0, true);
+        context.touchMoveEvent(40, 20, 16);
+
+        assertTrue(handled[0]);
+        verify(connection, never()).sendMouseMove(anyShort(), anyShort());
     }
 
     private static NvConnection mockConnection(int[] sent) {

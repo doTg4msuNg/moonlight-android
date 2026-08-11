@@ -214,6 +214,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private volatile boolean dynamicNativePointerNegotiated = false;
     private boolean dynamicSystemPointerActive = false;
     private boolean dynamicSystemPointerShapeReady = false;
+    private boolean dynamicTrackpadAbsolutePositionSeeded = false;
     private Runnable pendingDynamicSystemPointerHide;
     private boolean isPanZoomMode = false;
     private boolean synthClickPending = false;
@@ -3575,6 +3576,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             dynamicNativePointerNegotiated = false;
             dynamicSystemPointerActive = false;
             dynamicSystemPointerShapeReady = false;
+            dynamicTrackpadAbsolutePositionSeeded = false;
             cancelPendingDynamicSystemPointerHide();
             if (inputCaptureProvider != null) {
                 inputCaptureProvider.restoreCursorGraphic();
@@ -3838,6 +3840,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         runOnUiThread(() -> {
             streamContainer.getDynamicCursorView().setShape(
                     serial, width, height, hotspotX, hotspotY, premultipliedBgra);
+            dynamicTrackpadAbsolutePositionSeeded = false;
             if (dynamicNativePointerNegotiated &&
                     streamContainer.getDynamicCursorView().hasShape(serial)) {
                 // The Android pointer owns position for the whole negotiated
@@ -3863,6 +3866,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             dynamicCursorEmbeddedInVideo = embeddedInVideo;
             boolean pointerGeometryChanged = streamContainer.getDynamicCursorView().setHostState(
                     shapeSerial, x, y, sourceWidth, sourceHeight, visible, backgroundDark);
+            if (stateChanged || pointerGeometryChanged) {
+                dynamicTrackpadAbsolutePositionSeeded = false;
+            }
             if (pointerGeometryChanged && dynamicNativePointerNegotiated &&
                     streamContainer.getDynamicCursorView().hasShape(shapeSerial)) {
                 installDynamicSystemPointerShape();
@@ -3881,6 +3887,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             boolean hasShape = streamContainer.getDynamicCursorView().hasShape(shapeSerial);
             dynamicCursorActive = hasShape &&
                     (mode == 2 || (dynamicNativePointerNegotiated && mode == 1));
+            if (mode != 2) {
+                dynamicTrackpadAbsolutePositionSeeded = false;
+            }
             if (dynamicCursorActive) {
                 installDynamicSystemPointerShape();
             } else if (mode == 0) {
@@ -3970,9 +3979,53 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
     }
 
-    private void predictDynamicCursorFromTrackpad(short deltaX, short deltaY,
-                                                   boolean viewCoordinates) {
-        streamContainer.getDynamicCursorView().predictRelative(deltaX, deltaY, viewCoordinates);
+    private boolean predictDynamicCursorFromTrackpad(short deltaX, short deltaY,
+                                                      boolean viewCoordinates) {
+        com.limelight.ui.DynamicCursorView cursorView =
+                streamContainer.getDynamicCursorView();
+        if (!shouldUseExactDynamicTrackpadPosition()) {
+            dynamicTrackpadAbsolutePositionSeeded = false;
+            cursorView.predictRelative(deltaX, deltaY, viewCoordinates);
+            return false;
+        }
+
+        int sourceWidth = cursorView.getSourceWidth();
+        int sourceHeight = cursorView.getSourceHeight();
+        if (sourceWidth <= 1 || sourceHeight <= 1 ||
+                sourceWidth > Short.MAX_VALUE || sourceHeight > Short.MAX_VALUE) {
+            dynamicTrackpadAbsolutePositionSeeded = false;
+            cursorView.predictRelative(deltaX, deltaY, viewCoordinates);
+            return false;
+        }
+
+        if (!dynamicTrackpadAbsolutePositionSeeded) {
+            if (!cursorView.synchronizeToLatestHostPosition()) {
+                cursorView.predictRelative(deltaX, deltaY, viewCoordinates);
+                return false;
+            }
+            conn.sendMousePosition(
+                    (short) cursorView.getCursorHotspotSourceX(),
+                    (short) cursorView.getCursorHotspotSourceY(),
+                    (short) sourceWidth,
+                    (short) sourceHeight);
+            dynamicTrackpadAbsolutePositionSeeded = true;
+        }
+
+        // Feed the identical source-pixel delta to the local renderer and
+        // Moonlight's absolute virtual cursor. Windows cannot apply a second
+        // acceleration curve, so the visible and injected positions stay
+        // identical without reconciling delayed host state packets.
+        cursorView.predictRelative(deltaX, deltaY, false);
+        conn.sendMouseMoveAsMousePosition(
+                deltaX, deltaY, (short) sourceWidth, (short) sourceHeight);
+        return true;
+    }
+
+    private boolean shouldUseExactDynamicTrackpadPosition() {
+        return prefConfig.touchscreenTrackpad && cursorVisible &&
+                dynamicNativePointerNegotiated && dynamicCursorActive &&
+                dynamicCursorHostVisible && !dynamicCursorEmbeddedInVideo &&
+                !dynamicSystemPointerActive;
     }
 
     @Override
@@ -4275,6 +4328,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             grabbedInput = true;
         }
         cursorVisible = !cursorVisible;
+        dynamicTrackpadAbsolutePositionSeeded = false;
         updateLocalCursorVisibility();
     }
 
@@ -4381,6 +4435,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     }
 
     private void applyMouseMode(int mode) {
+        dynamicTrackpadAbsolutePositionSeeded = false;
         switch (mode) {
             case 0: // Multi-touch
                 prefConfig.enableMultiTouchScreen = true;

@@ -34,6 +34,12 @@ local overlay. The overlay advances by the exact accelerated deltas sent to
 Apollo, including inertial movement, and ignores delayed host coordinates.
 Switching back to a physical-mouse mode restores the native `PointerIcon` path.
 
+While the host cursor is visible, the touchscreen trackpad seeds Moonlight's
+absolute virtual cursor from the latest Windows hotspot and sends subsequent
+deltas as absolute positions. This bypasses a second host-side mouse
+acceleration pass, keeping the injected Windows position identical to the
+locally rendered position. Hidden-cursor game input stays relative.
+
 The predictive overlay stays disabled for the full client-authoritative
 session, including brief shape and visibility handoffs. Only Android's native
 system pointer renders on the client.

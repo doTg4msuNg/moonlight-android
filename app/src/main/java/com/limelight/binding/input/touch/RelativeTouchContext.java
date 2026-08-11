@@ -114,10 +114,11 @@ public class RelativeTouchContext implements TouchContext {
         this.relativeMouseMoveListener = relativeMouseMoveListener;
     }
 
-    private void notifyRelativeMouseMove(short deltaX, short deltaY, boolean viewCoordinates) {
-        if (relativeMouseMoveListener != null) {
-            relativeMouseMoveListener.onRelativeMouseMove(deltaX, deltaY, viewCoordinates);
-        }
+    private boolean notifyRelativeMouseMove(short deltaX, short deltaY,
+                                            boolean viewCoordinates) {
+        return relativeMouseMoveListener != null &&
+                relativeMouseMoveListener.onRelativeMouseMove(
+                        deltaX, deltaY, viewCoordinates);
     }
 
     @Override
@@ -288,18 +289,20 @@ public class RelativeTouchContext implements TouchContext {
                     }
                 } else {
                     if (prefConfig.absoluteMouseMode) {
-                        notifyRelativeMouseMove((short) deltaX, (short) deltaY, true);
-                        conn.sendMouseMoveAsMousePosition(
-                                (short) deltaX,
-                                (short) deltaY,
-                                (short) targetView.getWidth(),
-                                (short) targetView.getHeight());
+                        if (!notifyRelativeMouseMove((short) deltaX, (short) deltaY, true)) {
+                            conn.sendMouseMoveAsMousePosition(
+                                    (short) deltaX,
+                                    (short) deltaY,
+                                    (short) targetView.getWidth(),
+                                    (short) targetView.getHeight());
+                        }
                     }
                     else {
                         short sendDeltaX = (short) (deltaX * prefConfig.touchPadSensitivity * 0.01f);
                         short sendDeltaY = (short) (deltaY * prefConfig.touchPadYSensitity * 0.01f);
-                        notifyRelativeMouseMove(sendDeltaX, sendDeltaY, false);
-                        conn.sendMouseMove(sendDeltaX, sendDeltaY);
+                        if (!notifyRelativeMouseMove(sendDeltaX, sendDeltaY, false)) {
+                            conn.sendMouseMove(sendDeltaX, sendDeltaY);
+                        }
                     }
                 }
 

@@ -79,10 +79,11 @@ public class TrackpadContext implements TouchContext {
     }
 
     private void sendMouseMove(short deltaX, short deltaY) {
-        if (relativeMouseMoveListener != null) {
-            relativeMouseMoveListener.onRelativeMouseMove(deltaX, deltaY, false);
+        boolean handled = relativeMouseMoveListener != null &&
+                relativeMouseMoveListener.onRelativeMouseMove(deltaX, deltaY, false);
+        if (!handled) {
+            conn.sendMouseMove(deltaX, deltaY);
         }
-        conn.sendMouseMove(deltaX, deltaY);
     }
 
     private final Runnable scrollTransitionRunnable = new Runnable() {
