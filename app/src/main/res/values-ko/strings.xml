@@ -290,7 +290,7 @@
     <string name="title_enable_commit_text">커밋 텍스트 입력 활성화 (스와이프/음성)</string>
     <string name="summary_enable_commit_text">소프트 키보드의 여러 글자 입력(제스처 타이핑, 예측, 음성 입력)을 PC로 전달합니다. 키 단위 입력에 의존하는 게임에서는 문제가 발생할 수 있습니다.</string>
     <string name="title_checkbox_dynamic_remote_cursor">동적 원격 커서(저지연)</string>
-    <string name="summary_checkbox_dynamic_remote_cursor">호스트의 실제 커서 모양을 이 기기에서 즉시 표시합니다. 끄면 영상에 포함된 기존 커서 방식을 사용합니다.</string>
+    <string name="summary_checkbox_dynamic_remote_cursor">물리 마우스에서는 Windows 모양의 저지연 네이티브 포인터를 사용하고, 터치스크린 트랙패드에서는 실제 호스트 커서 위치를 따라가 좌표 어긋남을 방지합니다.</string>
     <string name="title_checkbox_mouse_local_cursor">로컬 마우스 커서 사용</string>
     <string name="summary_checkbox_mouse_local_cursor">물리 마우스에 Android의 부드러운 시스템 포인터를 사용합니다. 동적 원격 커서를 함께 켜면 현재 Windows 커서 모양이 자동 적용됩니다.</string>
     <string name="toggle_local_mouse_cursor">로컬 마우스 커서 전환(물리 마우스 필요)</string>

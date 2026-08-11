@@ -117,7 +117,7 @@ public class DynamicCursorViewTest {
     }
 
     @Test
-    public void authoritativeOverlayKeepsLocallyPredictedTrackpadPosition() throws Exception {
+    public void authoritativePointerIgnoresDelayedHostPositionUntilExplicitSync() throws Exception {
         view.setShape(21, 8, 8, 3, 4, opaqueWhiteBgra(8, 8));
         view.setHostState(21, 20, 10, 100, 50, true);
         view.setMode(1, 21, true);
@@ -128,14 +128,13 @@ public class DynamicCursorViewTest {
         assertEquals(15, getIntField("cursorY"));
 
         // Delayed host states must not reconcile the locally controlled
-        // trackpad cursor back to an older position.
+        // native pointer back to an older position.
         view.setHostState(21, 4, 3, 100, 50, true);
         assertEquals(27, getIntField("cursorX"));
         assertEquals(15, getIntField("cursorY"));
 
         // Apollo transitions PREPARED (1) to ACTIVE (2). Position authority
-        // must survive that handoff or delayed host coordinates cause V1-like
-        // cursor jumping in touchscreen trackpad mode.
+        // must survive that handoff for the physical native-pointer mode.
         view.setMode(2, 21, true);
         view.setHostState(21, 60, 30, 100, 50, true);
         assertEquals(27, getIntField("cursorX"));
@@ -148,6 +147,42 @@ public class DynamicCursorViewTest {
         assertEquals(34, view.getCursorHotspotSourceY());
         assertEquals(100, view.getSourceWidth());
         assertEquals(50, view.getSourceHeight());
+    }
+
+    @Test
+    public void hostTrackingTakesOverImmediatelyAndSurvivesRuntimeModeChanges() throws Exception {
+        view.setShape(22, 8, 8, 3, 4, opaqueWhiteBgra(8, 8));
+        view.setHostState(22, 20, 10, 100, 50, true);
+        view.setMode(2, 22, true);
+
+        view.predictRelative(7, 5, false);
+        assertEquals(27, getIntField("cursorX"));
+        assertEquals(15, getIntField("cursorY"));
+
+        // The authoritative native-pointer path retains its local position,
+        // but still caches the latest actual Windows position.
+        view.setHostState(22, 24, 12, 100, 50, true);
+        assertEquals(27, getIntField("cursorX"));
+        assertEquals(15, getIntField("cursorY"));
+
+        // Entering a trackpad mode mid-stream immediately adopts that cached
+        // host position and disables local movement prediction.
+        view.setHostPositionTrackingEnabled(true);
+        assertEquals(24, getIntField("cursorX"));
+        assertEquals(12, getIntField("cursorY"));
+        view.predictRelative(30, 20, false);
+        assertEquals(24, getIntField("cursorX"));
+        assertEquals(12, getIntField("cursorY"));
+
+        view.setHostState(22, 40, 21, 100, 50, true);
+        assertEquals(40, getIntField("cursorX"));
+        assertEquals(21, getIntField("cursorY"));
+
+        // Leaving trackpad mode restores client-authoritative behavior.
+        view.setHostPositionTrackingEnabled(false);
+        view.setHostState(22, 50, 30, 100, 50, true);
+        assertEquals(40, getIntField("cursorX"));
+        assertEquals(21, getIntField("cursorY"));
     }
 
     @Test

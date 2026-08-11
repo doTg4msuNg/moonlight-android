@@ -214,7 +214,6 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private volatile boolean dynamicNativePointerNegotiated = false;
     private boolean dynamicSystemPointerActive = false;
     private boolean dynamicSystemPointerShapeReady = false;
-    private boolean dynamicTrackpadAbsolutePositionSeeded = false;
     private Runnable pendingDynamicSystemPointerHide;
     private boolean isPanZoomMode = false;
     private boolean synthClickPending = false;
@@ -3576,7 +3575,6 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             dynamicNativePointerNegotiated = false;
             dynamicSystemPointerActive = false;
             dynamicSystemPointerShapeReady = false;
-            dynamicTrackpadAbsolutePositionSeeded = false;
             cancelPendingDynamicSystemPointerHide();
             if (inputCaptureProvider != null) {
                 inputCaptureProvider.restoreCursorGraphic();
@@ -3840,7 +3838,6 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         runOnUiThread(() -> {
             streamContainer.getDynamicCursorView().setShape(
                     serial, width, height, hotspotX, hotspotY, premultipliedBgra);
-            dynamicTrackpadAbsolutePositionSeeded = false;
             if (dynamicNativePointerNegotiated &&
                     streamContainer.getDynamicCursorView().hasShape(serial)) {
                 // The Android pointer owns position for the whole negotiated
@@ -3866,9 +3863,6 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             dynamicCursorEmbeddedInVideo = embeddedInVideo;
             boolean pointerGeometryChanged = streamContainer.getDynamicCursorView().setHostState(
                     shapeSerial, x, y, sourceWidth, sourceHeight, visible, backgroundDark);
-            if (stateChanged || pointerGeometryChanged) {
-                dynamicTrackpadAbsolutePositionSeeded = false;
-            }
             if (pointerGeometryChanged && dynamicNativePointerNegotiated &&
                     streamContainer.getDynamicCursorView().hasShape(shapeSerial)) {
                 installDynamicSystemPointerShape();
@@ -3887,9 +3881,6 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             boolean hasShape = streamContainer.getDynamicCursorView().hasShape(shapeSerial);
             dynamicCursorActive = hasShape &&
                     (mode == 2 || (dynamicNativePointerNegotiated && mode == 1));
-            if (mode != 2) {
-                dynamicTrackpadAbsolutePositionSeeded = false;
-            }
             if (dynamicCursorActive) {
                 installDynamicSystemPointerShape();
             } else if (mode == 0) {
@@ -3981,51 +3972,13 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     private boolean predictDynamicCursorFromTrackpad(short deltaX, short deltaY,
                                                       boolean viewCoordinates) {
-        com.limelight.ui.DynamicCursorView cursorView =
-                streamContainer.getDynamicCursorView();
-        if (!shouldUseExactDynamicTrackpadPosition()) {
-            dynamicTrackpadAbsolutePositionSeeded = false;
-            cursorView.predictRelative(deltaX, deltaY, viewCoordinates);
-            return false;
-        }
-
-        int sourceWidth = cursorView.getSourceWidth();
-        int sourceHeight = cursorView.getSourceHeight();
-        if (sourceWidth <= 1 || sourceHeight <= 1 ||
-                sourceWidth > Short.MAX_VALUE || sourceHeight > Short.MAX_VALUE) {
-            dynamicTrackpadAbsolutePositionSeeded = false;
-            cursorView.predictRelative(deltaX, deltaY, viewCoordinates);
-            return false;
-        }
-
-        if (!dynamicTrackpadAbsolutePositionSeeded) {
-            if (!cursorView.synchronizeToLatestHostPosition()) {
-                cursorView.predictRelative(deltaX, deltaY, viewCoordinates);
-                return false;
-            }
-            conn.sendMousePosition(
-                    (short) cursorView.getCursorHotspotSourceX(),
-                    (short) cursorView.getCursorHotspotSourceY(),
-                    (short) sourceWidth,
-                    (short) sourceHeight);
-            dynamicTrackpadAbsolutePositionSeeded = true;
-        }
-
-        // Feed the identical source-pixel delta to the local renderer and
-        // Moonlight's absolute virtual cursor. Windows cannot apply a second
-        // acceleration curve, so the visible and injected positions stay
-        // identical without reconciling delayed host state packets.
-        cursorView.predictRelative(deltaX, deltaY, false);
-        conn.sendMouseMoveAsMousePosition(
-                deltaX, deltaY, (short) sourceWidth, (short) sourceHeight);
-        return true;
-    }
-
-    private boolean shouldUseExactDynamicTrackpadPosition() {
-        return prefConfig.touchscreenTrackpad && cursorVisible &&
-                dynamicNativePointerNegotiated && dynamicCursorActive &&
-                dynamicCursorHostVisible && !dynamicCursorEmbeddedInVideo &&
-                !dynamicSystemPointerActive;
+        // Host-follow mode deliberately ignores this prediction. The input
+        // context still sends its original relative packet, and Apollo's next
+        // cursor-state update places the overlay at the actual Windows result.
+        // Direct-touch and legacy fallback paths retain local prediction.
+        streamContainer.getDynamicCursorView().predictRelative(
+                deltaX, deltaY, viewCoordinates);
+        return false;
     }
 
     @Override
@@ -4328,7 +4281,6 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             grabbedInput = true;
         }
         cursorVisible = !cursorVisible;
-        dynamicTrackpadAbsolutePositionSeeded = false;
         updateLocalCursorVisibility();
     }
 
@@ -4337,24 +4289,29 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             return;
         }
 
-        // When the user enables Artemis's local cursor option, keep Android's
-        // native pointer motion and replace only its graphic with Apollo's
-        // current Windows cursor shape. This path has no host-position
-        // reconciliation, so delayed cursor-state packets cannot make it jump.
-        // Touch/trackpad use and devices without custom PointerIcon support
-        // continue using the predictive overlay as a compatibility fallback.
+        // Physical-mouse modes keep Android's native pointer motion and replace
+        // only its graphic with Apollo's current Windows cursor shape.
         boolean useSystemPointer = shouldUseDynamicSystemPointer();
+        boolean followHostTrackpadCursor = shouldFollowHostTrackpadCursor();
         if (dynamicSystemPointerActive != useSystemPointer) {
             LimeLog.info("Dynamic cursor renderer: " +
-                    (useSystemPointer ? "Android system pointer" : "predictive overlay"));
+                    (useSystemPointer ? "Android system pointer" :
+                            followHostTrackpadCursor ? "host-position trackpad overlay" :
+                                    "predictive overlay"));
             dynamicSystemPointerActive = useSystemPointer;
         }
-        // Touchscreen trackpad input has no Android hardware pointer to carry
-        // PointerIcon. In that mode, render the same Windows shape in the
-        // client-authoritative overlay and advance it with the exact deltas
-        // sent to Apollo. A physical mouse continues using PointerIcon.
-        streamContainer.getDynamicCursorView().setSystemPointerActive(
-                useSystemPointer);
+
+        // A touchscreen trackpad has no Android hardware pointer to carry a
+        // PointerIcon. Follow Apollo's actual Windows position instead of
+        // maintaining a second predicted cursor. These setters are also
+        // called by applyMouseMode(), so switching modes during a stream takes
+        // effect immediately. If DWM already embedded the cursor in the video,
+        // suppress the separate overlay and show that captured host cursor.
+        com.limelight.ui.DynamicCursorView cursorView =
+                streamContainer.getDynamicCursorView();
+        cursorView.setHostPositionTrackingEnabled(followHostTrackpadCursor);
+        cursorView.setSystemPointerActive(useSystemPointer ||
+                (followHostTrackpadCursor && dynamicCursorEmbeddedInVideo));
 
         // Compatibility fallback for hosts that can detect an embedded DDA
         // cursor but cannot suppress it: hide only the Android cursor graphic.
@@ -4399,6 +4356,12 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 dynamicSystemPointerShapeReady;
     }
 
+    private boolean shouldFollowHostTrackpadCursor() {
+        return prefConfig.enableDynamicRemoteCursor &&
+                prefConfig.touchscreenTrackpad &&
+                dynamicCursorActive;
+    }
+
     private void scheduleDynamicSystemPointerHide() {
         if (pendingDynamicSystemPointerHide != null) {
             return;
@@ -4435,7 +4398,6 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     }
 
     private void applyMouseMode(int mode) {
-        dynamicTrackpadAbsolutePositionSeeded = false;
         switch (mode) {
             case 0: // Multi-touch
                 prefConfig.enableMultiTouchScreen = true;

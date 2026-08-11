@@ -24,6 +24,7 @@ public final class DynamicCursorView extends View {
     private boolean active;
     private boolean systemPointerActive;
     private boolean clientPositionAuthoritative;
+    private boolean hostPositionTrackingEnabled;
     private boolean hasCursorPosition;
     private int latestHostCursorX;
     private int latestHostCursorY;
@@ -44,6 +45,7 @@ public final class DynamicCursorView extends View {
         active = false;
         systemPointerActive = false;
         clientPositionAuthoritative = false;
+        hostPositionTrackingEnabled = false;
         hasCursorPosition = false;
         hasLatestHostCursorPosition = false;
         invalidate();
@@ -168,6 +170,20 @@ public final class DynamicCursorView extends View {
         }
     }
 
+    public void setHostPositionTrackingEnabled(boolean enabled) {
+        if (hostPositionTrackingEnabled == enabled) {
+            return;
+        }
+
+        hostPositionTrackingEnabled = enabled;
+        if (enabled) {
+            // Mode changes can happen between host state packets. Snap to the
+            // latest real Windows position immediately instead of displaying
+            // the old locally predicted position until the next packet.
+            synchronizeToLatestHostPosition();
+        }
+    }
+
     public boolean setHostState(int serial, int x, int y, int sourceWidth, int sourceHeight, boolean visible) {
         return setHostState(serial, x, y, sourceWidth, sourceHeight, visible, false);
     }
@@ -182,7 +198,8 @@ public final class DynamicCursorView extends View {
         latestHostCursorX = x;
         latestHostCursorY = y;
         hasLatestHostCursorPosition = true;
-        if (!clientPositionAuthoritative || !hasCursorPosition) {
+        if (hostPositionTrackingEnabled || !clientPositionAuthoritative ||
+                !hasCursorPosition) {
             cursorX = x;
             cursorY = y;
             hasCursorPosition = true;
@@ -280,7 +297,8 @@ public final class DynamicCursorView extends View {
 
     public void predictAbsolute(float referenceX, float referenceY,
                                 int referenceWidth, int referenceHeight) {
-        if (!active || systemPointerActive || sourceWidth <= 0 || sourceHeight <= 0 ||
+        if (!active || systemPointerActive || hostPositionTrackingEnabled ||
+                sourceWidth <= 0 || sourceHeight <= 0 ||
                 referenceWidth <= 0 || referenceHeight <= 0) {
             return;
         }
@@ -299,7 +317,8 @@ public final class DynamicCursorView extends View {
     }
 
     public void predictRelative(float deltaX, float deltaY, boolean viewCoordinates) {
-        if (!active || systemPointerActive || sourceWidth <= 0 || sourceHeight <= 0 || getWidth() <= 0 || getHeight() <= 0) {
+        if (!active || systemPointerActive || hostPositionTrackingEnabled ||
+                sourceWidth <= 0 || sourceHeight <= 0 || getWidth() <= 0 || getHeight() <= 0) {
             return;
         }
         if (viewCoordinates) {

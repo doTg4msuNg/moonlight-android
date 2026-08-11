@@ -28,21 +28,24 @@ selected across supported shape changes, so a delayed host coordinate can
 never replace or reconcile the locally moving pointer.
 
 A touchscreen trackpad does not create an Android hardware pointer that can
-carry a custom `PointerIcon`. In trackpad modes Artemis keeps the negotiated
-client position authority but renders the same Windows cursor shape in its
-local overlay. The overlay advances by the exact accelerated deltas sent to
-Apollo, including inertial movement, and ignores delayed host coordinates.
-Switching back to a physical-mouse mode restores the native `PointerIcon` path.
+carry a custom `PointerIcon`. When Dynamic remote cursor is enabled, natural
+and gaming trackpad modes therefore render the Windows cursor shape at the
+latest actual host position reported by Apollo. Artemis does not predict a
+second local trackpad position: it sends the original relative input and lets
+each host state packet place the displayed cursor at Windows' resulting
+position. This trades the native pointer's lowest display latency for exact
+visual agreement with the host.
 
-While the host cursor is visible, the touchscreen trackpad seeds Moonlight's
-absolute virtual cursor from the latest Windows hotspot and sends subsequent
-deltas as absolute positions. This bypasses a second host-side mouse
-acceleration pass, keeping the injected Windows position identical to the
-locally rendered position. Hidden-cursor game input stays relative.
+The renderer is reevaluated by the in-stream mouse-mode selector. Entering a
+trackpad mode immediately adopts the latest cached host position; switching
+back to direct touch or a physical-mouse mode immediately restores the normal
+predictive or native `PointerIcon` path. If Apollo reports the cursor already
+embedded in the video, Artemis suppresses the separate trackpad overlay and
+uses the captured host cursor instead.
 
 The predictive overlay stays disabled for the full client-authoritative
-session, including brief shape and visibility handoffs. Only Android's native
-system pointer renders on the client.
+physical-pointer session, including brief shape and visibility handoffs. Only
+Android's native system pointer renders on the client in those modes.
 
 `CURSOR_STATE` flag bit 0 reports that Windows/DWM already embedded the cursor
 in the captured desktop pixels. During those frames Artemis suppresses only

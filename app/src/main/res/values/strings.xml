@@ -742,5 +742,5 @@
     <string name="title_checkbox_full_screen">Enable Full Screen</string>
     <string name="summary_checkbox_full_screen">Hide system bars with immersive mode</string>
     <string name="title_checkbox_dynamic_remote_cursor">Dynamic remote cursor (low latency)</string>
-    <string name="summary_checkbox_dynamic_remote_cursor">Immediately renders the host cursor shape on this device. Enable Use local mouse cursor for the smooth native-pointer mode, or leave it off for the predictive overlay.</string>
+    <string name="summary_checkbox_dynamic_remote_cursor">Uses the smooth native Windows-shaped pointer for a physical mouse. Touchscreen trackpad modes follow the actual host cursor position to prevent pointer mismatch.</string>
 </resources>
