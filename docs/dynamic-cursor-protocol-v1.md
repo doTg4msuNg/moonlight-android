@@ -27,6 +27,13 @@ the cursor bitmap, hotspot, and visibility. Apollo keeps cursor-free video
 selected across supported shape changes, so a delayed host coordinate can
 never replace or reconcile the locally moving pointer.
 
+A touchscreen trackpad does not create an Android hardware pointer that can
+carry a custom `PointerIcon`. In trackpad modes Artemis keeps the negotiated
+client position authority but renders the same Windows cursor shape in its
+local overlay. The overlay advances by the exact accelerated deltas sent to
+Apollo, including inertial movement, and ignores delayed host coordinates.
+Switching back to a physical-mouse mode restores the native `PointerIcon` path.
+
 The predictive overlay stays disabled for the full client-authoritative
 session, including brief shape and visibility handoffs. Only Android's native
 system pointer renders on the client.

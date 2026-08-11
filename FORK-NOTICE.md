@@ -6,7 +6,7 @@ This repository contains a modified version of
 - Upstream base commit: `3397ec7750969466ad8983364ee1a33182bbffa1`
 - Upstream branch: `moonlight-noir`
 - Modification date: 2026-08-11
-- Release version: `20.2.7-dotgamsung-fix2`
+- Release version: `20.2.7-dotgamsung-fix2.1`
 - Android application ID: `com.limelight.dotgamsung`
 - Installed app name: `Artemis`
 - Status: unofficial and not affiliated with or endorsed by the upstream
@@ -36,6 +36,10 @@ companion Apollo fork. It:
 - accepts Apollo's negotiated inverse-pixel mask and renders inverse pixels
   as a stable black core with a one-pixel white outline, retaining Android's
   native low-latency pointer position without background-sync flicker;
+- keeps the client-authoritative Windows-shaped cursor locally synchronized
+  with the exact movement deltas produced by touchscreen trackpad modes,
+  including accelerated and inertial movement, when no hardware pointer is
+  available to carry Android's native `PointerIcon`;
 - keeps the Android low-latency pointer visible while Apollo's WGC backend
   excludes the Windows cursor before capture;
 - reapplies the Windows cursor graphic after Android pointer-capture release;

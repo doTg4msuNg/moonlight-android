@@ -117,6 +117,24 @@ public class DynamicCursorViewTest {
     }
 
     @Test
+    public void authoritativeOverlayKeepsLocallyPredictedTrackpadPosition() throws Exception {
+        view.setShape(21, 8, 8, 3, 4, opaqueWhiteBgra(8, 8));
+        view.setHostState(21, 20, 10, 100, 50, true);
+        view.setMode(1, 21, true);
+        view.setSystemPointerActive(false);
+
+        view.predictRelative(7, 5, false);
+        assertEquals(27, getIntField("cursorX"));
+        assertEquals(15, getIntField("cursorY"));
+
+        // Delayed host states must not reconcile the locally controlled
+        // trackpad cursor back to an older position.
+        view.setHostState(21, 4, 3, 100, 50, true);
+        assertEquals(27, getIntField("cursorX"));
+        assertEquals(15, getIntField("cursorY"));
+    }
+
+    @Test
     public void overlayClientWaitsForActiveModeDuringShapeHandoff() throws Exception {
         view.setShape(16, 8, 8, 3, 4, opaqueWhiteBgra(8, 8));
         view.setHostState(16, 20, 10, 100, 50, true);

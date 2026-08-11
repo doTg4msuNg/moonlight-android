@@ -34,6 +34,7 @@ public class TrackpadContext implements TouchContext {
     private final NvConnection conn;
     private final int actionIndex;
     private final Handler handler;
+    private final RelativeMouseMoveListener relativeMouseMoveListener;
 
     private boolean swapAxis = false;
     private float sensitivityX = 1;
@@ -53,16 +54,35 @@ public class TrackpadContext implements TouchContext {
     private static final int SCROLL_TRANSITION_TIMEOUT_MS = 200;
 
     public TrackpadContext(NvConnection conn, int actionIndex) {
+        this(conn, actionIndex, null);
+    }
+
+    public TrackpadContext(NvConnection conn, int actionIndex,
+                           RelativeMouseMoveListener relativeMouseMoveListener) {
         this.conn = conn;
         this.actionIndex = actionIndex;
         this.handler = new Handler(Looper.getMainLooper());
+        this.relativeMouseMoveListener = relativeMouseMoveListener;
     }
 
     public TrackpadContext(NvConnection conn, int actionIndex, boolean swapAxis, int sensitivityX, int sensitivityY) {
-        this(conn, actionIndex);
+        this(conn, actionIndex, swapAxis, sensitivityX, sensitivityY, null);
+    }
+
+    public TrackpadContext(NvConnection conn, int actionIndex, boolean swapAxis,
+                           int sensitivityX, int sensitivityY,
+                           RelativeMouseMoveListener relativeMouseMoveListener) {
+        this(conn, actionIndex, relativeMouseMoveListener);
         this.swapAxis = swapAxis;
         this.sensitivityX = (float) sensitivityX / 100;
         this.sensitivityY = (float) sensitivityY / 100;
+    }
+
+    private void sendMouseMove(short deltaX, short deltaY) {
+        if (relativeMouseMoveListener != null) {
+            relativeMouseMoveListener.onRelativeMouseMove(deltaX, deltaY, false);
+        }
+        conn.sendMouseMove(deltaX, deltaY);
     }
 
     private final Runnable scrollTransitionRunnable = new Runnable() {
@@ -86,7 +106,7 @@ public class TrackpadContext implements TouchContext {
             short intDeltaY = (short) pendingDeltaY;
 
             if (intDeltaX != 0 || intDeltaY != 0) {
-                conn.sendMouseMove(intDeltaX, intDeltaY);
+                sendMouseMove(intDeltaX, intDeltaY);
                 pendingDeltaX -= intDeltaX;
                 pendingDeltaY -= intDeltaY;
             }
@@ -376,14 +396,14 @@ public class TrackpadContext implements TouchContext {
                 // Don't move the mouse immediately after a scroll
                 if (!isScrollTransitioning) {
                     if (sendDeltaX != 0 || sendDeltaY != 0) {
-                        conn.sendMouseMove(sendDeltaX, sendDeltaY);
+                        sendMouseMove(sendDeltaX, sendDeltaY);
                     }
                 }
             } else {
                 if (actionIndex == 1) {
                     if (confirmedDrag) {
                         if (sendDeltaX != 0 || sendDeltaY != 0) {
-                            conn.sendMouseMove(sendDeltaX, sendDeltaY);
+                            sendMouseMove(sendDeltaX, sendDeltaY);
                         }
                     } else if (pointerCount == 2) {
                         checkForConfirmedScroll();

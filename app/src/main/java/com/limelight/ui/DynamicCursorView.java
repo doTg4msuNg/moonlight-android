@@ -23,6 +23,8 @@ public final class DynamicCursorView extends View {
     private boolean hostVisible;
     private boolean active;
     private boolean systemPointerActive;
+    private boolean clientPositionAuthoritative;
+    private boolean hasCursorPosition;
 
     public DynamicCursorView(Context context) {
         super(context);
@@ -38,6 +40,8 @@ public final class DynamicCursorView extends View {
         hostVisible = false;
         active = false;
         systemPointerActive = false;
+        clientPositionAuthoritative = false;
+        hasCursorPosition = false;
         invalidate();
     }
 
@@ -58,6 +62,9 @@ public final class DynamicCursorView extends View {
             return;
         }
 
+        boolean preserveHotspotPosition = bitmap != null && hasCursorPosition;
+        int oldHotspotSourceX = cursorX + this.hotspotX;
+        int oldHotspotSourceY = cursorY + this.hotspotY;
         int[] argb = new int[pixelCount];
         boolean[] inversePixels = hasInverseMask ? new boolean[pixelCount] : null;
 
@@ -113,6 +120,11 @@ public final class DynamicCursorView extends View {
         shapeSerial = serial;
         this.hotspotX = hotspotX;
         this.hotspotY = hotspotY;
+        if (preserveHotspotPosition) {
+            cursorX = oldHotspotSourceX - hotspotX;
+            cursorY = oldHotspotSourceY - hotspotY;
+            clampCursorToSource();
+        }
         active = false;
         invalidate();
     }
@@ -162,8 +174,11 @@ public final class DynamicCursorView extends View {
         }
         boolean geometryChanged = this.sourceWidth != sourceWidth ||
                 this.sourceHeight != sourceHeight;
-        cursorX = x;
-        cursorY = y;
+        if (!clientPositionAuthoritative || !hasCursorPosition) {
+            cursorX = x;
+            cursorY = y;
+            hasCursorPosition = true;
+        }
         this.sourceWidth = sourceWidth;
         this.sourceHeight = sourceHeight;
         hostVisible = visible;
@@ -214,6 +229,7 @@ public final class DynamicCursorView extends View {
     }
 
     public void setMode(int mode, int serial, boolean clientAuthoritativePointer) {
+        clientPositionAuthoritative = clientAuthoritativePointer && mode == 1;
         active = (mode == 2 || (clientAuthoritativePointer && mode == 1)) &&
                 hasShape(serial);
         invalidate();

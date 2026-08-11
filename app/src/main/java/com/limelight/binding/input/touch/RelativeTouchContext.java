@@ -30,6 +30,7 @@ public class RelativeTouchContext implements TouchContext {
     private final View targetView;
     private final PreferenceConfiguration prefConfig;
     private final Handler handler;
+    private final RelativeMouseMoveListener relativeMouseMoveListener;
 
     private final Runnable dragTimerRunnable = new Runnable() {
         @Override
@@ -95,6 +96,14 @@ public class RelativeTouchContext implements TouchContext {
                                 int referenceWidth, int referenceHeight,
                                 View view, PreferenceConfiguration prefConfig)
     {
+        this(conn, actionIndex, referenceWidth, referenceHeight, view, prefConfig, null);
+    }
+
+    public RelativeTouchContext(NvConnection conn, int actionIndex,
+                                int referenceWidth, int referenceHeight,
+                                View view, PreferenceConfiguration prefConfig,
+                                RelativeMouseMoveListener relativeMouseMoveListener)
+    {
         this.conn = conn;
         this.actionIndex = actionIndex;
         this.referenceWidth = referenceWidth;
@@ -102,6 +111,13 @@ public class RelativeTouchContext implements TouchContext {
         this.targetView = view;
         this.prefConfig = prefConfig;
         this.handler = new Handler(Looper.getMainLooper());
+        this.relativeMouseMoveListener = relativeMouseMoveListener;
+    }
+
+    private void notifyRelativeMouseMove(short deltaX, short deltaY, boolean viewCoordinates) {
+        if (relativeMouseMoveListener != null) {
+            relativeMouseMoveListener.onRelativeMouseMove(deltaX, deltaY, viewCoordinates);
+        }
     }
 
     @Override
@@ -272,6 +288,7 @@ public class RelativeTouchContext implements TouchContext {
                     }
                 } else {
                     if (prefConfig.absoluteMouseMode) {
+                        notifyRelativeMouseMove((short) deltaX, (short) deltaY, true);
                         conn.sendMouseMoveAsMousePosition(
                                 (short) deltaX,
                                 (short) deltaY,
@@ -279,7 +296,10 @@ public class RelativeTouchContext implements TouchContext {
                                 (short) targetView.getHeight());
                     }
                     else {
-                        conn.sendMouseMove((short) (deltaX*prefConfig.touchPadSensitivity*0.01f), (short) (deltaY*prefConfig.touchPadYSensitity*0.01f));
+                        short sendDeltaX = (short) (deltaX * prefConfig.touchPadSensitivity * 0.01f);
+                        short sendDeltaY = (short) (deltaY * prefConfig.touchPadYSensitity * 0.01f);
+                        notifyRelativeMouseMove(sendDeltaX, sendDeltaY, false);
+                        conn.sendMouseMove(sendDeltaX, sendDeltaY);
                     }
                 }
 

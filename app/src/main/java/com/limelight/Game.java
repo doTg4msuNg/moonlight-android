@@ -829,7 +829,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
         // Initialize trackpad contexts
         for (int i = 0; i < trackpadContextMap.length; i++) {
-            trackpadContextMap[i] = new TrackpadContext(conn, i, prefConfig.trackpadSwapAxis, prefConfig.trackpadSensitivityX, prefConfig.trackpadSensitivityY);
+            trackpadContextMap[i] = new TrackpadContext(
+                    conn, i, prefConfig.trackpadSwapAxis, prefConfig.trackpadSensitivityX,
+                    prefConfig.trackpadSensitivityY, this::predictDynamicCursorFromTrackpad);
         }
 
         if (Objects.equals(appUUID, NvApp.REMOTE_INPUT_UUID)) {
@@ -3968,6 +3970,11 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
     }
 
+    private void predictDynamicCursorFromTrackpad(short deltaX, short deltaY,
+                                                   boolean viewCoordinates) {
+        streamContainer.getDynamicCursorView().predictRelative(deltaX, deltaY, viewCoordinates);
+    }
+
     @Override
     public void mouseMove(int deltaX, int deltaY) {
         runOnUiThread(() -> streamContainer.getDynamicCursorView().predictRelative(deltaX, deltaY, false));
@@ -4288,12 +4295,12 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                     (useSystemPointer ? "Android system pointer" : "predictive overlay"));
             dynamicSystemPointerActive = useSystemPointer;
         }
-        // Once native pointer authority is negotiated, never draw the
-        // predictive overlay as a second client-side cursor. Shape handoffs
-        // may briefly make useSystemPointer false, but Android's pointer must
-        // remain the sole local renderer for the whole negotiated session.
+        // Touchscreen trackpad input has no Android hardware pointer to carry
+        // PointerIcon. In that mode, render the same Windows shape in the
+        // client-authoritative overlay and advance it with the exact deltas
+        // sent to Apollo. A physical mouse continues using PointerIcon.
         streamContainer.getDynamicCursorView().setSystemPointerActive(
-                dynamicNativePointerNegotiated);
+                useSystemPointer);
 
         // Compatibility fallback for hosts that can detect an embedded DDA
         // cursor but cannot suppress it: hide only the Android cursor graphic.
@@ -4332,6 +4339,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     private boolean shouldUseDynamicSystemPointer() {
         return cursorVisible && dynamicNativePointerNegotiated &&
+                !prefConfig.touchscreenTrackpad &&
                 dynamicCursorActive && inputCaptureProvider != null &&
                 inputCaptureProvider.supportsCustomCursor() &&
                 dynamicSystemPointerShapeReady;
@@ -4403,15 +4411,21 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             } else if (!prefConfig.touchscreenTrackpad) {
                 touchContextMap[i] = new AbsoluteTouchContext(conn, i, streamContainer, mode == 5);
             } else if (mode == 3) {
-                touchContextMap[i] = new RelativeTouchContext(conn, i, REFERENCE_HORIZ_RES, REFERENCE_VERT_RES, streamContainer, prefConfig);
+                touchContextMap[i] = new RelativeTouchContext(
+                        conn, i, REFERENCE_HORIZ_RES, REFERENCE_VERT_RES,
+                        streamContainer, prefConfig, this::predictDynamicCursorFromTrackpad);
             } else {
-                touchContextMap[i] = new TrackpadContext(conn, i);
+                touchContextMap[i] = new TrackpadContext(
+                        conn, i, this::predictDynamicCursorFromTrackpad);
             }
         }
 
         // Always exit zoom mode if mouse mode has changed
         isPanZoomMode = false;
         updateZoomButtonAppearance();
+        if (inputCaptureProvider != null) {
+            updateLocalCursorVisibility();
+        }
     }
 
     public void toggleHUD() {
