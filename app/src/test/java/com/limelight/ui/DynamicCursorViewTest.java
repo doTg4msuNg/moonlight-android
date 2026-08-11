@@ -132,6 +132,14 @@ public class DynamicCursorViewTest {
         view.setHostState(21, 4, 3, 100, 50, true);
         assertEquals(27, getIntField("cursorX"));
         assertEquals(15, getIntField("cursorY"));
+
+        // Apollo transitions PREPARED (1) to ACTIVE (2). Position authority
+        // must survive that handoff or delayed host coordinates cause V1-like
+        // cursor jumping in touchscreen trackpad mode.
+        view.setMode(2, 21, true);
+        view.setHostState(21, 60, 30, 100, 50, true);
+        assertEquals(27, getIntField("cursorX"));
+        assertEquals(15, getIntField("cursorY"));
     }
 
     @Test

@@ -229,7 +229,8 @@ public final class DynamicCursorView extends View {
     }
 
     public void setMode(int mode, int serial, boolean clientAuthoritativePointer) {
-        clientPositionAuthoritative = clientAuthoritativePointer && mode == 1;
+        clientPositionAuthoritative = clientAuthoritativePointer &&
+                (mode == 1 || mode == 2);
         active = (mode == 2 || (clientAuthoritativePointer && mode == 1)) &&
                 hasShape(serial);
         invalidate();

@@ -6,7 +6,7 @@ This repository contains a modified version of
 - Upstream base commit: `3397ec7750969466ad8983364ee1a33182bbffa1`
 - Upstream branch: `moonlight-noir`
 - Modification date: 2026-08-11
-- Release version: `20.2.7-dotgamsung-fix2.1`
+- Release version: `20.2.7-dotgamsung-fix2.2`
 - Android application ID: `com.limelight.dotgamsung`
 - Installed app name: `Artemis`
 - Status: unofficial and not affiliated with or endorsed by the upstream
